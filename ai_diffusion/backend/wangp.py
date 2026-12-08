@@ -4,7 +4,7 @@ import math
 import os
 import re
 import stat
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from ipaddress import ip_address
 from pathlib import Path
@@ -168,7 +168,13 @@ class WanGPClient:
             if result.get("deleted") is not True:
                 raise RuntimeError(_("WanGP did not confirm temporary frame cleanup."))
 
-    async def wait_for_video(self, job_id: str, status: Callable[[str], None]):
+    async def wait_for_video(
+        self,
+        job_id: str,
+        status: Callable[[str], None],
+        *,
+        recover: Callable[[], Awaitable[bool]] | None = None,
+    ):
         loop = asyncio.get_running_loop()
         reconnect_deadline: float | None = None
         while True:
@@ -181,9 +187,13 @@ class WanGPClient:
             except NetworkError as e:
                 if e.status in (400, 401, 403, 405):
                     raise
+                recovery_due = recover is not None and reconnect_deadline is not None
                 if reconnect_deadline is None:
                     reconnect_deadline = loop.time() + 45
-                if loop.time() >= reconnect_deadline:
+                if recovery_due or loop.time() >= reconnect_deadline:
+                    if recover is not None and await recover():
+                        reconnect_deadline = None
+                        continue
                     raise RuntimeError(
                         _(
                             "Lost contact with WanGP. Check its queue for job {job_id}.",
@@ -435,6 +445,7 @@ async def generate_video(
     on_queued: Callable[[], None] | None = None,
     keep_workspace: bool = False,
     video_source: str | None = None,
+    recover: Callable[[], Awaitable[bool]] | None = None,
 ):
     if _video_submit_lock.locked():
         raise RuntimeError(_("A WanGP video request is already in progress."))
@@ -507,7 +518,10 @@ async def generate_video(
         if on_queued:
             on_queued()
         try:
-            result = await client.wait_for_video(job_id, status)
+            if recover is None:
+                result = await client.wait_for_video(job_id, status)
+            else:
+                result = await client.wait_for_video(job_id, status, recover=recover)
         except RuntimeError as e:
             if not any(reason in str(e) for reason in _missing_workspace_errors):
                 raise

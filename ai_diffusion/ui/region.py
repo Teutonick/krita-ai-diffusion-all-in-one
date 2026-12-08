@@ -43,6 +43,7 @@ from ..backend.comfy_client import ComfyClient
 from ..backend.network import NetworkError
 from ..backend.ollama import EnhanceTask
 from ..backend.resources import Arch
+from ..backend.wangp_launcher import mcp_unavailable
 from ..document import LayerType
 from ..image import Bounds, Extent, Image
 from ..localization import translate as _
@@ -1448,11 +1449,13 @@ class ActiveRegionWidget(QFrame):
                     return
                 save_profile()
                 previous_client = project.client
-                wan_client = previous_client
-                if wan_client is None:
-                    wan_client = await connect_wangp(dialog, show_video_status, lambda: closed)
-                else:
-                    await wan_client.connect(timeout=4)
+                wan_client = await connect_wangp(
+                    dialog,
+                    show_video_status,
+                    lambda: closed,
+                    existing=previous_client,
+                    installation=project.installation,
+                )
                 if wan_client is None or closed:
                     return
                 client = root.connection.client_if_connected
@@ -1473,6 +1476,7 @@ class ActiveRegionWidget(QFrame):
                     on_submit=mark_submitted,
                     keep_workspace=previous_client is not None,
                     video_source=video_source,
+                    recover=lambda: recover_connection(wan_client, installation),
                 )
                 clip = wangp_movie.local_video(
                     wan_client,
@@ -1486,22 +1490,66 @@ class ActiveRegionWidget(QFrame):
                 project.installation = installation
             except asyncio.CancelledError:
                 project.status = ""
+            except NetworkError as e:
+                await handle_connection_error(e, _("WanGP video request failed"))
             except Exception as e:
                 log.warning("WanGP video request failed (%s)", type(e).__name__)
                 show_video_status(_("WanGP video request failed") + f": {e}")
             finally:
                 project.set_busy(False)
 
+        async def recover_connection(client: wangp.WanGPClient, installation: str):
+            parent = project.dialog
+            if parent is None:
+                return False
+            return (
+                await connect_wangp(
+                    parent,
+                    show_video_status,
+                    lambda: project.dialog is not parent,
+                    existing=client,
+                    installation=installation,
+                )
+                is not None
+            )
+
+        async def handle_connection_error(error: NetworkError, message: str):
+            parent = project.dialog
+            if parent is not None and mcp_unavailable(error):
+                try:
+                    await connect_wangp(
+                        parent,
+                        show_video_status,
+                        lambda: project.dialog is not parent,
+                        existing=project.client,
+                        installation=project.installation,
+                    )
+                except (NetworkError, OSError, RuntimeError) as recovery_error:
+                    show_video_status(message + f": {recovery_error}")
+                    return
+            show_video_status(message + f": {error}")
+
         async def merge_video():
             try:
-                client = ensure(project.client)
+                client = await connect_wangp(
+                    dialog,
+                    show_video_status,
+                    lambda: closed,
+                    existing=project.client,
+                    installation=project.installation,
+                )
+                if client is None or closed:
+                    return
                 show_video_status(_("Merging clips in WanGP…"))
                 project.merged = await wangp_movie.merge_clips(
                     client,
                     wangp_movie.latest_video_per_sequence(project.clips),
                     project.installation,
+                    recover=lambda: recover_connection(client, project.installation),
                 )
                 show_video_status(_("Merged video ready in WanGP"))
+            except NetworkError as e:
+                await handle_connection_error(e, _("Could not merge the video project"))
             except Exception as e:
                 show_video_status(_("Could not merge the video project") + f": {e}")
             finally:

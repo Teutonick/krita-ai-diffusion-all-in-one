@@ -1215,6 +1215,7 @@
     "WanGP Video": "Видео в WanGP",
     "Generate Video in WanGP": "Сгенерировать видео в WanGP",
     "Continue Video": "Продолжить видео",
+    "This project uses a different WanGP MCP address.": "Этот проект использует другой адрес MCP WanGP.",
     "WanGP is generating video. Running image generation at the same time may slow it down. Click Generate again to proceed.": "WanGP генерирует видео. Одновременная генерация изображения может замедлить работу. Нажмите «Генерировать» ещё раз, чтобы продолжить.",
     "Retry Generation": "Повторить генерацию",
     "Retry": "Повторить",

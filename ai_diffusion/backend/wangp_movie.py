@@ -1,6 +1,7 @@
 import asyncio
 import json
 import shutil
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -94,8 +95,13 @@ def latest_video_per_sequence(clips: list[MovieClip]):
     return list(latest.values())
 
 
-async def merge_clips(client: WanGPClient, clips: list[MovieClip], installation: str):
-    await client.connect()
+async def merge_clips(
+    client: WanGPClient,
+    clips: list[MovieClip],
+    installation: str,
+    *,
+    recover: Callable[[], Awaitable[bool]] | None = None,
+):
     result = await client.call(
         "wangp_toolbox",
         action="merge_videos",
@@ -103,7 +109,10 @@ async def merge_clips(client: WanGPClient, clips: list[MovieClip], installation:
         wait=False,
     )
     if job_id := result.get("job_id"):
-        result = await client.wait_for_video(job_id, lambda _message: None)
+        if recover is None:
+            result = await client.wait_for_video(job_id, lambda _message: None)
+        else:
+            result = await client.wait_for_video(job_id, lambda _message: None, recover=recover)
     details = result.get("result") or result
     if result.get("status") != "done" or details.get("status") not in (None, "done"):
         raise RuntimeError(details.get("error") or _("WanGP could not merge the clips."))

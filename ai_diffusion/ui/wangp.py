@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from html import escape
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
@@ -49,12 +50,18 @@ def _show_help(parent: QWidget, title: str, markup: str, actions: list[str]):
 
 
 async def connect_wangp(
-    parent: QWidget, status: Callable[[str], None], is_closed: Callable[[], bool]
+    parent: QWidget,
+    status: Callable[[str], None],
+    is_closed: Callable[[], bool],
+    *,
+    existing: WanGPClient | None = None,
+    installation: str = "",
 ):
     url = settings.wangp_mcp_url
     if settings.wangp_installation_path:
         url = configured_mcp_url(Path(settings.wangp_installation_path), url)
-    client = WanGPClient(url)
+    client = existing or WanGPClient(url)
+    launch_error = ""
     while not is_closed():
         try:
             status(_("Connecting to WanGP…"))
@@ -75,24 +82,48 @@ async def connect_wangp(
         actions = [_("Check MCP again")]
         if local:
             actions.append(_("Launch WanGP"))
-            if settings.wangp_installation_path:
+            if existing is None and settings.wangp_installation_path:
                 actions.append(_("Choose another folder"))
         choice = _show_help(
             parent,
             _("Cannot reach WanGP MCP"),
-            f"<p><b>{running}</b></p><p>{guidance}</p><p><b>{mcp}</b></p>{wangp_mcp_hint()}",
+            f"<p><b>{running}</b></p><p>{guidance}</p><p><b>{mcp}</b></p>"
+            f"{wangp_mcp_hint()}{launch_error}",
             actions,
         )
         if choice in (2, 3):
-            installation = choose_wangp_installation(parent, change_folder=choice == 3)
-            if installation is None:
+            try:
+                selected = (
+                    (Path(installation), launch_command(Path(installation)))
+                    if existing and installation
+                    else choose_wangp_installation(parent, change_folder=choice == 3)
+                )
+            except (OSError, ValueError) as e:
+                launch_error = f"<p>{escape(str(e))}</p>"
+                continue
+            if selected is None:
                 status("")
                 return None
-            root, command = installation
-            client = WanGPClient(configured_mcp_url(root, settings.wangp_mcp_url))
+            root, command = selected
+            launch_url = configured_mcp_url(
+                root, existing.url if existing else settings.wangp_mcp_url
+            )
+            if existing is not None and (urlsplit(launch_url).port or 80) != (
+                urlsplit(existing.url).port or 80
+            ):
+                launch_error = (
+                    "<p>" + escape(_("This project uses a different WanGP MCP address.")) + "</p>"
+                )
+                continue
+            if existing is None:
+                client = WanGPClient(launch_url)
             status(_("Starting WanGP and waiting for MCP…"))
-            await launch_and_connect(root, client, command)
-            return client
+            try:
+                await launch_and_connect(root, client, command)
+                return client
+            except (OSError, RuntimeError) as e:
+                launch_error = f"<p>{escape(str(e))}</p>"
+                continue
         if choice != 1:
             status("")
             return None

@@ -7,6 +7,7 @@ from aiohttp import web
 
 from ai_diffusion.backend import wangp
 from ai_diffusion.backend.comfy_client import ComfyClient
+from ai_diffusion.backend.network import NetworkError
 from ai_diffusion.backend.wangp import WanGPClient, generate_video, list_video_profiles
 from ai_diffusion.backend.wangp_movie import (
     MovieClip,
@@ -332,6 +333,24 @@ async def test_wangp_status_without_status_key(monkeypatch):
     assert call.await_count == 3
     assert "queued" in status.call_args_list[0].args[0]
     assert "Generating" in status.call_args_list[1].args[0]
+
+
+@qtapp
+async def test_wangp_resumes_polling_the_same_job_after_recovery(monkeypatch):
+    client = WanGPClient("http://localhost:8000/mcp")
+    lost = NetworkError(4, "Connection timed out", client.url)
+    call = AsyncMock(side_effect=[lost, {"status": "done"}])
+    recover = AsyncMock(return_value=True)
+    monkeypatch.setattr(client, "call", call)
+    monkeypatch.setattr(client, "connect", AsyncMock(side_effect=lost))
+    monkeypatch.setattr(wangp.asyncio, "sleep", AsyncMock())
+
+    assert await client.wait_for_video("job-1", Mock(), recover=recover) == {"status": "done"}
+    recover.assert_awaited_once()
+    assert [attempt.kwargs["arguments"] for attempt in call.await_args_list] == [
+        {"job_id": "job-1"},
+        {"job_id": "job-1"},
+    ]
 
 
 @qtapp
