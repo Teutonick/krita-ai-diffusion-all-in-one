@@ -28,6 +28,35 @@ workload_sd15 = [p.id.string for p in resources.required_models if p.arch in (Ar
 workload_sd15 += [resources.default_checkpoints[0].id.string]
 
 
+@qtapp
+async def test_download_reuses_files_from_both_model_folders(tmp_path, monkeypatch):
+    managed = Server(str(tmp_path))
+    comfy = tmp_path / "ComfyUI"
+    managed.comfy_dir = comfy
+    package = next(model for model in resources.required_models if model.name == "Fooocus Inpaint")
+    head, patch = package.files
+    external_head = comfy / head.path
+    external_head.parent.mkdir(parents=True)
+    external_head.write_bytes(b"existing head")
+    downloaded = []
+
+    async def download(name, network, url, target, callback):
+        downloaded.append(target)
+        target.write_bytes(b"downloaded patch")
+
+    monkeypatch.setattr(server, "_download_cached", download)
+    monkeypatch.setattr(managed, "check_install", lambda: None)
+    called = [package.id.string]
+    assert server.find_missing([tmp_path, comfy], [package]) == called
+    await managed.download(called, lambda _: None)
+    assert downloaded == [tmp_path / patch.path]
+    assert not (tmp_path / head.path).exists()
+    assert external_head.read_bytes() == b"existing head"
+    assert not server.find_missing([tmp_path, comfy], [package])
+    await managed.download(called, lambda _: None)
+    assert downloaded == [tmp_path / patch.path]
+
+
 @pytest.mark.parametrize("mode", ["from_scratch", "resume"])
 @qtapp
 async def test_download(mode):

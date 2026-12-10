@@ -269,9 +269,7 @@ class Server:
         return selected
 
     def _model_exists(self, model: resources.ModelResource):
-        return model.exists_in(self.path) or (
-            self.comfy_dir is not None and model.exists_in(self.comfy_dir)
-        )
+        return model.exists_in(self.path, self.comfy_dir)
 
     def enable_model_components(self, packages: list[str]):
         if model_licenses.model_ids.intersection(packages):
@@ -337,9 +335,7 @@ class Server:
         ):
             model = resources.find_resource(resources.ResourceId.parse(id))
             assert model is not None
-            if not model.exists_in(self.path) and not (
-                self.comfy_dir and model.exists_in(self.comfy_dir)
-            ):
+            if not self._model_exists(model):
                 needed.append(id)
         return needed
 
@@ -696,8 +692,7 @@ class Server:
         return any(
             self._ideogram_requires_access(resource)
             and resource.id.string in packages
-            and not resource.exists_in(self.path)
-            and not (self.comfy_dir and resource.exists_in(self.comfy_dir))
+            and not self._model_exists(resource)
             for resource in chain(resources.default_checkpoints, resources.optional_models)
         )
 
@@ -739,18 +734,15 @@ class Server:
                 )
             to_install.sort(key=lambda resource: not self._ideogram_requires_access(resource))
             for resource in to_install:
-                if not resource.exists_in(self.path) and not resource.exists_in(self.comfy_dir):
-                    for file in resource.files:
-                        target_file = self.path / file.path
-                        target_file.parent.mkdir(parents=True, exist_ok=True)
-                        if self._ideogram_requires_access(resource):
-                            await self._download_ideogram_checkpoint(
-                                file.path, resource.name, cb, huggingface_token
-                            )
-                        else:
-                            await _download_cached(
-                                resource.name, network, file.url, target_file, cb
-                            )
+                for file in resource.missing_files(self.path, self.comfy_dir):
+                    target_file = self.path / file.path
+                    target_file.parent.mkdir(parents=True, exist_ok=True)
+                    if self._ideogram_requires_access(resource):
+                        await self._download_ideogram_checkpoint(
+                            file.path, resource.name, cb, huggingface_token
+                        )
+                    else:
+                        await _download_cached(resource.name, network, file.url, target_file, cb)
                 if resource.id.string == resources.ideogram46_heretic_id:
                     settings.ideogram_heretic = True
                     settings.save()
@@ -1327,7 +1319,7 @@ def find_missing(folders: list[Path], resources: list[ModelResource], ver: Arch 
     return [
         res.id.string
         for res in resources
-        if (not ver or res.arch is ver) and not any(res.exists_in(f) for f in folders)
+        if (not ver or res.arch is ver) and res.missing_files(*folders)
     ]
 
 

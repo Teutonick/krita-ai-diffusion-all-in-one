@@ -625,10 +625,16 @@ class ModelResource(NamedTuple):
         assert len(self.files) == 1
         return self.files[0].url
 
-    def exists_in(self, path: Path):
-        exact = all((path / file.path).exists() for file in self.files)
-        alt = self.alternatives is not None and any((path / f).exists() for f in self.alternatives)
-        return exact or alt
+    def missing_files(self, *folders: Path | None) -> list[ModelFile]:
+        roots = [folder for folder in folders if folder is not None]
+        if any((root / path).is_file() for root in roots for path in self.alternatives or []):
+            return []
+        return [
+            file for file in self.files if not any((root / file.path).is_file() for root in roots)
+        ]
+
+    def exists_in(self, path: Path, *other_folders: Path | None):
+        return not self.missing_files(path, *other_folders)
 
     @property
     def kind(self):
