@@ -1,4 +1,8 @@
-# 1.53.0-all-in-one.201 — krita-ai-diffusion-all-in-one
+# 1.53.0-all-in-one.202 — krita-ai-diffusion-all-in-one
+
+- Fixed prompt editing with the Up and Down arrow keys on Krita 6, including Ctrl+Up and Ctrl+Down for changing attention weights.
+
+## 1.53.0-all-in-one.201
 
 - Fixed an error when selecting a generated image in the history on Krita 6.
 

@@ -117,3 +117,27 @@ def test_prompt_undo_preserves_typing_and_programmatic_replacements(monkeypatch)
     editor.redo()
     assert editor.text == changed[-1] == "a blue rose in soft light."
     editor.close()
+
+
+def test_prompt_arrow_keys_adjust_weight_only_with_control(monkeypatch):
+    from ai_diffusion.model.root import root
+
+    if not isinstance(QApplication.instance(), QApplication):
+        pytest.skip("Requires QApplication")
+    monkeypatch.setattr(
+        root, "_files", FileLibrary(FileCollection(), FileCollection()), raising=False
+    )
+    editor = TextPromptWidget()
+    editor.text = "роза"
+    try:
+        for key, modifiers, expected in (
+            (Qt.Key.Key_Up, Qt.KeyboardModifier.NoModifier, "роза"),
+            (Qt.Key.Key_Up, Qt.KeyboardModifier.ControlModifier, "(роза:1.1)"),
+            (Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier, "роза"),
+        ):
+            editor.selectAll()
+            QApplication.sendEvent(editor, QKeyEvent(QEvent.Type.KeyPress, key, modifiers))
+            assert editor.text == expected
+    finally:
+        editor.close()
+        editor.deleteLater()

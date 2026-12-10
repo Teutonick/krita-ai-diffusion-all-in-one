@@ -881,9 +881,8 @@ class TextPromptWidget(QPlainTextEdit):
 
     def handle_weight_adjustment(self, event: QKeyEvent):
         """Handles Ctrl + (arrow key up / arrow key down) attention weight adjustment."""
-        if event.key() in [Qt.Key.Key_Up, Qt.Key.Key_Down] and (
-            event.modifiers() & Qt.Modifier.CTRL
-        ):
+        ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        if ctrl and event.key() in [Qt.Key.Key_Up, Qt.Key.Key_Down]:
             cursor = self.textCursor()
             text = self.toPlainText()
 
