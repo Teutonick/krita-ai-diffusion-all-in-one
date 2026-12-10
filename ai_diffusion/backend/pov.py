@@ -105,6 +105,17 @@ def h3_checkpoint(models: ClientModels):
     )
 
 
+def ideogram_checkpoint(models: ClientModels, name: str):
+    if (
+        models.supports_ideogram46
+        and (checkpoint := models.checkpoints.get(name))
+        and checkpoint.arch is Arch.ideogram46
+        and models.for_arch(Arch.ideogram46).has_te_vae
+    ):
+        return name
+    return None
+
+
 def available_models(models: ClientModels):
     if not all(node in models.node_inputs for node in pov_nodes):
         return None

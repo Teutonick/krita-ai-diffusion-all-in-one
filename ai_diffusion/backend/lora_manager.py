@@ -153,6 +153,8 @@ def arch_for_base_model(base_model: str) -> str:
     lower = base_model.lower()
     if lower.translate(str.maketrans("", "", " -_")) == "minimaxh3image":
         return "minimax_h3_image"
+    if lower.translate(str.maketrans("", "", " -_")).startswith("ideogram4.6"):
+        return "ideogram46"
     for key, arch in _BASE_MODEL_MAP:
         if key in lower:
             return arch

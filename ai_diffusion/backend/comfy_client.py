@@ -806,15 +806,14 @@ class ComfyClient(Client):
             if node in nodes
             for name in nodes.options(node, input)
         }
-        if "MiniMaxH3ImageConditioning" in nodes:
-            for name, fmt in on_server.items():
-                if (
-                    fmt is FileFormat.diffusion
-                    and Arch.from_string("unknown", filename=name) is Arch.minimax_h3_image
-                ):
-                    models.checkpoints.setdefault(
-                        name, CheckpointInfo(name, Arch.minimax_h3_image, fmt)
-                    )
+        native_archs = {
+            Arch.minimax_h3_image: "MiniMaxH3ImageConditioning",
+            Arch.ideogram46: "Ideogram4Scheduler",
+        }
+        for name, fmt in on_server.items():
+            arch = Arch.from_string("unknown", filename=name)
+            if fmt is FileFormat.diffusion and arch in native_archs and native_archs[arch] in nodes:
+                models.checkpoints.setdefault(name, CheckpointInfo(name, arch, fmt))
         for style in Styles.list():
             if style.architecture is Arch.auto:
                 continue
@@ -999,6 +998,8 @@ class ComfyClient(Client):
             and "MiniMaxH3ImageConditioning" not in models.node_inputs
         ):
             missing.append(ResourceId(ResourceKind.node, sdver, "MiniMaxH3ImageConditioning"))
+        if sdver is Arch.ideogram46 and not models.supports_ideogram46:
+            missing.append(ResourceId(ResourceKind.node, sdver, "Ideogram4Scheduler"))
         if len(missing) > 0:
             log.info(f"{sdver.value}: missing {len(missing)} models")
         return missing
@@ -1066,7 +1067,7 @@ def _find_model(
     model_name = f"{kind.value} {model_id}"
 
     if found is None and resources.is_required(kind, sdver, identifier):
-        log.warning(f"Missing {model_name} for {sdver.value}")
+        log.info(f"Missing {model_name} for {sdver.value}")
         log.info(f"-> No model matches search paths: {', '.join(p.lower() for p in search_paths)}")
         log.info(f"-> Available models: {', '.join(sanitize(m) for m in model_list)}")
     elif found is None:
@@ -1094,14 +1095,32 @@ def _find_text_encoder_models(model_list: Sequence[str]):
         "qwen_3_4b",
         "qwen_3_8b",
         "qwen_3vl_4b",
+        "qwen_3vl_8b",
         "qwen_3.5_9b",
         "ministral",
         "h3_qwen3vl",
         "h3_heretic",
     ]
-    return {
-        resource_id(kind, Arch.all, te): _find_model(model_list, kind, Arch.all, te) for te in tes
+    # The legacy Qwen3-VL 4B fallback also matches 8B filenames.
+    models_4b = [
+        name
+        for name in model_list
+        if "qwen3vl8b" not in name.lower().translate(str.maketrans("", "", "-_"))
+    ]
+    encoder_lists = {
+        "qwen_3vl_4b": models_4b,
+        "qwen_3vl_8b": [name for name in model_list if "heretic" not in name.lower()],
     }
+    encoders = {
+        resource_id(kind, Arch.all, te): _find_model(
+            encoder_lists.get(te, model_list), kind, Arch.all, te
+        )
+        for te in tes
+    }
+    encoders[resources.ideogram46_heretic_id] = _find_model(
+        model_list, kind, Arch.ideogram46, "heretic"
+    )
+    return encoders
 
 
 def _find_control_models(model_list: Sequence[str]):

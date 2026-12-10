@@ -141,6 +141,10 @@ class ScaledExtent(NamedTuple):
 diffusion_multiple = 16
 
 
+def latent_multiple(arch: Arch):
+    return 32 if arch is Arch.ideogram46 else diffusion_multiple
+
+
 class CheckpointResolution(NamedTuple):
     """Preferred resolution for a SD checkpoint, typically the resolution it was trained on."""
 
@@ -205,6 +209,7 @@ def prepare_diffusion_input(
 ):
     # Take settings into account to compute the desired resolution for diffusion.
     desired = apply_resolution_settings(extent, perf)
+    multiple = latent_multiple(arch)
 
     # The checkpoint may require a different resolution than what is requested.
     if arch.is_edit:
@@ -217,8 +222,8 @@ def prepare_diffusion_input(
     if downscale and max_scale < 0.9 and any(x > max_size for x in desired):
         # Desired resolution is significantly larger than the maximum size. Do 2 passes:
         # first pass at checkpoint resolution, then upscale to desired resolution and refine.
-        input = initial = (desired * max_scale).multiple_of(diffusion_multiple)
-        desired = desired.multiple_of(diffusion_multiple)
+        input = initial = (desired * max_scale).multiple_of(multiple)
+        desired = desired.multiple_of(multiple)
         # Input images are scaled down here for the initial pass directly to avoid encoding
         # and processing large images in subsequent steps.
         image = Image.scale(image, initial) if image else None
@@ -229,13 +234,13 @@ def prepare_diffusion_input(
         scaled = desired * min_scale
         # Avoid unnecessary scaling if too small resolution is caused by resolution multiplier
         if all(x >= min_size and x <= max_size for x in extent):
-            initial = desired = extent.multiple_of(diffusion_multiple)
+            initial = desired = extent.multiple_of(multiple)
         else:
-            initial = desired = scaled.multiple_of(diffusion_multiple)
+            initial = desired = scaled.multiple_of(multiple)
 
     else:  # Desired resolution is in acceptable range. Do 1 pass at desired resolution.
         input = extent
-        initial = desired = desired.multiple_of(diffusion_multiple)
+        initial = desired = desired.multiple_of(multiple)
 
     # Scale down input images if needed due to resolution_multiplier or max_pixel_count
     if extent.pixel_count > desired.pixel_count:

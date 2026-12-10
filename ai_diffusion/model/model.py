@@ -285,6 +285,14 @@ class DocumentModel(QObject, ObservableProperties):
                 settings.server_mode is not ServerMode.cloud
                 and pov.h3_checkpoint(client.models) is not None
             )
+        if self.arch is Arch.ideogram46:
+            return (
+                settings.server_mode is not ServerMode.cloud
+                and pov.ideogram_checkpoint(
+                    client.models, self.active_style.preferred_checkpoint(client.models.checkpoints)
+                )
+                is not None
+            )
         return (
             pov.pov_component in settings.server_components
             and settings.server_mode is ServerMode.managed
@@ -315,12 +323,19 @@ class DocumentModel(QObject, ObservableProperties):
                 if (source.extent.longest_side > 1280)
                 else source.extent
             )
-            extent = extent.at_least(16).multiple_of(16)
+            multiple = resolution.latent_multiple(arch)
+            extent = extent.at_least(256 if arch is Arch.ideogram46 else 16).multiple_of(multiple)
             images = ImageInput.from_extent(extent)
             images.initial_image = Image.scale(source, extent)
             images.extent.target = bounds.extent
             if arch is Arch.minimax_h3_image:
                 checkpoint = ensure(pov.h3_checkpoint(models))
+            elif arch is Arch.ideogram46:
+                checkpoint = ensure(
+                    pov.ideogram_checkpoint(
+                        models, self.active_style.preferred_checkpoint(models.checkpoints)
+                    )
+                )
             else:
                 checkpoint, lora = ensure(pov.available_models(models))
         except (ValueError, util.PluginError) as error:
@@ -336,8 +351,13 @@ class DocumentModel(QObject, ObservableProperties):
         negative = regions.negative if regions.negative_enabled else ""
         loras = []
         steps = 6
+        scheduler = "simple"
         try:
-            if arch is Arch.minimax_h3_image:
+            if arch is Arch.ideogram46:
+                positive = negative = description = ""
+                steps = 12
+                scheduler = "ideogram46"
+            elif arch is Arch.minimax_h3_image:
                 description, loras = workflow.prepare_h3_pov_prompt(
                     positive, seed, self.active_style, models, FileLibrary.instance()
                 )
@@ -355,8 +375,13 @@ class DocumentModel(QObject, ObservableProperties):
             pattern_lora.sub("", eval_wildcards(strip_prompt_comments(negative), seed)).strip(),
             language=self.prompt_translation_language,
         )
-        model = CheckpointInput(checkpoint, arch, loras=loras)
-        sampling = SamplingInput("euler", "simple", 1.0, steps, seed=seed)
+        model = CheckpointInput(
+            checkpoint,
+            arch,
+            loras=loras,
+            ideogram_heretic=arch is Arch.ideogram46 and settings.ideogram_heretic,
+        )
+        sampling = SamplingInput("euler", scheduler, 1.0, steps, seed=seed)
         jobs = []
         views = pov.pov_vertical_views if vertical else pov.pov_views
         for name, view in views:
@@ -375,7 +400,7 @@ class DocumentModel(QObject, ObservableProperties):
                 sampler=sampling.sampler,
                 scheduler=sampling.scheduler,
                 loras=[{"name": item.name, "weight": item.strength} for item in model.loras],
-                prompt=positive,
+                prompt=workflow.ideogram_pov_prompt(view) if arch is Arch.ideogram46 else positive,
                 negative_prompt=negative,
             )
             request = WorkflowInput(

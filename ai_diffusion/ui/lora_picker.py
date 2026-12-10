@@ -79,6 +79,7 @@ _KNOWN_ARCHES = [
     "zimage",
     "ernie",
     "krea2",
+    "ideogram46",
     "moss",
     "minimax_h3_image",
 ]
@@ -96,6 +97,7 @@ _ARCH_LABELS = {
     "zimage": "Z-Image",
     "ernie": "ERNIE Image",
     "krea2": "Krea 2",
+    "ideogram46": "Ideogram 4.6",
     "moss": "MOSS-Image",
     "minimax_h3_image": "MiniMax H3 Image",
 }

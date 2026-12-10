@@ -10,10 +10,15 @@ from typing import Any, NamedTuple
 
 # Version identifier for all the resources defined here. This is used as the server version.
 # It usually follows the plugin version, but not all new plugin versions also require a server update.
-version = "1.53.0-all-in-one.13"
+version = "1.53.0-all-in-one.14"
 
 comfy_url = "https://github.com/comfyanonymous/ComfyUI"
-comfy_version = "989d93d0d968e704c589ce0146bb18c77f6b50cc"
+comfy_release = "0.48.0"
+ideogram46_model_repo = "ideogram-ai/Ideogram-4.6-dev-Comfy"
+ideogram46_heretic_id = "text_encoder-heretic-ideogram46"
+ideogram46_magic_id = "lora-magic_prompt-ideogram46"
+ideogram46_magic_file = "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors"
+comfy_version = "96489a738aa2b10cf8505d63348543d5d9e0595a"
 
 
 class CustomNode(NamedTuple):
@@ -134,6 +139,7 @@ class Arch(Enum):
     zimage = "Z-Image"
     ernie = "ERNIE Image"
     krea2 = "Krea 2"
+    ideogram46 = "Ideogram 4.6"
     moss = "MOSS-Image"
     minimax_h3_image = "MiniMax H3 Image"
 
@@ -187,14 +193,21 @@ class Arch(Enum):
             and "minimax_h3_image" in filename.lower().replace("-", "_")
         ):
             return Arch.minimax_h3_image
+        ideogram_name = filename.replace("-", "").replace("_", "").replace(".", "")
+        if string in {"ideogram46", "ideogram4.6", "ideogram_4.6"} or (
+            string in {"unknown", "ideogram4", "ideogram_4"}
+            and "ideogram46" in ideogram_name.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        ):
+            return Arch.ideogram46
         if string == "moss_image" or (string == "unknown" and "moss_image" in filename):
             return Arch.moss
         return None
 
     @staticmethod
     def from_checkpoint_name(checkpoint: str):
-        if Arch.from_string("unknown", filename=checkpoint) is Arch.minimax_h3_image:
-            return Arch.minimax_h3_image
+        arch = Arch.from_string("unknown", filename=checkpoint)
+        if arch in (Arch.minimax_h3_image, Arch.ideogram46):
+            return arch
         if Arch.sdxl.matches(checkpoint):
             return Arch.sdxl
         return Arch.sd15
@@ -246,7 +259,7 @@ class Arch(Enum):
 
     @property
     def supports_cfg(self):
-        return self not in (Arch.flux, Arch.flux_k, Arch.minimax_h3_image)
+        return self not in (Arch.flux, Arch.flux_k, Arch.minimax_h3_image, Arch.ideogram46)
 
     @property
     def is_edit(self):  # edit models make changes to input images
@@ -255,7 +268,9 @@ class Arch(Enum):
     @property
     def supports_edit(self):  # includes text-to-image models that can also edit
         return (
-            self.is_edit or self.is_flux2 or self in (Arch.krea2, Arch.minimax_h3_image, Arch.moss)
+            self.is_edit
+            or self.is_flux2
+            or self in (Arch.krea2, Arch.minimax_h3_image, Arch.moss, Arch.ideogram46)
         )
 
     @property
@@ -304,6 +319,8 @@ class Arch(Enum):
                 return ["qwen_3vl_4b"]
             case Arch.minimax_h3_image:
                 return ["h3_qwen3vl"]
+            case Arch.ideogram46:
+                return ["qwen_3vl_8b"]
             case Arch.moss:
                 return ["qwen_3.5_9b"]
             case _:
@@ -330,6 +347,7 @@ class Arch(Enum):
             Arch.zimage,
             Arch.ernie,
             Arch.krea2,
+            Arch.ideogram46,
             Arch.moss,
             Arch.minimax_h3_image,
         ]
@@ -873,6 +891,7 @@ search_paths: dict[str, list[str]] = {
     resource_id(ResourceKind.lora, Arch.flux, ControlMode.depth): ["flux1-depth"],
     resource_id(ResourceKind.lora, Arch.flux, ControlMode.canny_edge): ["flux1-canny"],
     resource_id(ResourceKind.lora, Arch.flux2_4b, ControlMode.inpaint): ["flux-2-klein-4B-outpaint-lora", "4b-outpaint-lora", "LyNiaZ53Tudg0J6sT8Xbx"],
+    resource_id(ResourceKind.lora, Arch.ideogram46, "live_generation"): ["ideogram_4_turbotime_v1.safetensors"],
     resource_id(ResourceKind.lora, Arch.krea2, "identity_edit"): ["krea2_identity_edit_v2", "krea2_identity_edit_v1_2", "krea2_identity_edit_v1_1", "krea2_identity_edit", "krea2edit"],
     resource_id(ResourceKind.lora, Arch.krea2, "remix"): ["krea2_identity_edit_v2", "krea2_identity_edit_v1_2", "krea2_identity_edit_v1_1", "krea2_identity_edit", "krea2_remix", "krea2edit"],
     resource_id(ResourceKind.model_patch, Arch.zimage, ControlMode.universal): ["z-image-turbo-fun-controlnet-union-2.1", "z-image-turbo-fun-controlnet-union"],
@@ -893,6 +912,9 @@ search_paths: dict[str, list[str]] = {
     resource_id(ResourceKind.text_encoder, Arch.all, "qwen_3_06b"): ["qwen_3_06b", "qwen3-06b", "qwen3_06b"],
     resource_id(ResourceKind.text_encoder, Arch.all, "ministral"): ["ministral-3-3b", "ministral"],
     resource_id(ResourceKind.text_encoder, Arch.all, "qwen_3vl_4b"): ["qwen3vl_4b", "qwen_3vl_4b", "qwen3-vl-4b", "qwen3vl"],
+    resource_id(ResourceKind.text_encoder, Arch.ideogram46, "heretic"): ["qwen3-vl-8b-heretic-1.3.0-int8convrot"],
+    resource_id(ResourceKind.lora, Arch.ideogram46, "magic_prompt"): [ideogram46_magic_file],
+    resource_id(ResourceKind.text_encoder, Arch.all, "qwen_3vl_8b"): ["qwen3vl_8b", "qwen_3vl_8b", "qwen3-vl-8b"],
     resource_id(ResourceKind.text_encoder, Arch.all, "qwen_3.5_9b"): ["qwen3.5_9b", "qwen_3.5_9b", "qwen3_5_9b"],
     resource_id(ResourceKind.vae, Arch.sd15, "default"): ["vae-ft-mse-840000-ema"],
     resource_id(ResourceKind.vae, Arch.sdxl, "default"): ["sdxl_vae"],
@@ -912,6 +934,7 @@ search_paths: dict[str, list[str]] = {
     resource_id(ResourceKind.vae, Arch.zimage, "default"): ["z-image", "flux-", "flux_", "flux/", "flux1", "ae.s"],
     resource_id(ResourceKind.vae, Arch.ernie, "default"): ["flux2"],
     resource_id(ResourceKind.vae, Arch.krea2, "default"): ["qwen_image_vae", "qwen_image", "qwen"],
+    resource_id(ResourceKind.vae, Arch.ideogram46, "default"): ["flux2-vae"],
     resource_id(ResourceKind.vae, Arch.moss, "default"): ["flux2-vae"],
 }
 # fmt: on
@@ -950,6 +973,8 @@ required_resource_ids = {
     ResourceId(ResourceKind.vae, Arch.ernie, "default"),
     ResourceId(ResourceKind.text_encoder, Arch.krea2, "qwen_3vl_4b"),
     ResourceId(ResourceKind.vae, Arch.krea2, "default"),
+    ResourceId(ResourceKind.text_encoder, Arch.ideogram46, "qwen_3vl_8b"),
+    ResourceId(ResourceKind.vae, Arch.ideogram46, "default"),
     ResourceId(ResourceKind.text_encoder, Arch.moss, "qwen_3.5_9b"),
     ResourceId(ResourceKind.vae, Arch.moss, "default"),
     ResourceId(ResourceKind.text_encoder, Arch.minimax_h3_image, "h3_qwen3vl"),

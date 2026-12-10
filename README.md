@@ -106,6 +106,41 @@ Previously downloaded official weights are reused.
 Complete Eagle's own installation, trial/license activation and library selection;
 keep Eagle running locally for **Save to Eagle**.
 
+## Generate or edit with Ideogram 4.6 Dev
+
+Use ComfyUI 0.48.0 or newer. In **Managed Server → Models**, select **Ideogram
+4.6 Dev (INT8)** or **Ideogram 4.6 Dev (BF16)** and click **Install**. Follow the
+dialog links to accept the model terms and create a Hugging Face read token.
+Paste it into the dialog or leave it empty if the Hugging Face CLI is already
+signed in. The installer also downloads the required text encoder and VAE.
+
+For a manual installation, place the checkpoint in `models/diffusion_models`,
+Qwen3-VL 8B in `models/text_encoders`, and `flux2-vae.safetensors` in `models/vae`.
+[Ideogram 4.6 Dev files and terms](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy)
+
+1. Select the **Ideogram 4.6 Dev** style. Use **Generate** for a new image or **Edit**
+   with a source image and an instruction.
+2. In the Civitai LoRA browser, filter by **Ideogram 4.6** to find adapters for this
+   checkpoint. Add an adapter to the style or use a `<lora:...>` prompt tag.
+3. Install **Ideogram 4.6 TurboTime LoRA (4-step Live)** in **Managed Server → Models**
+   or place the linked ComfyUI file `ideogram_4_turbotime_v1.safetensors` in
+   `models/loras` and refresh the server models. **Live Generation** uses four steps
+   with the adapter and twelve steps without it, at up to 768 pixels on the longest
+   side. **Render Full Quality** uses the style settings.
+   [TurboTime files and terms](https://huggingface.co/akhaliq/Ideogram-4.6-dev-TurboTime)
+
+**Models → Ideogram 4.6** also offers the experimental **Qwen3-VL-8B Heretic**
+encoder. Clear its checkbox to switch back to the official encoder. The downloaded
+weights stay available for reactivation. Install **Ideogram 4.6 Magic Prompt LoRA**
+to show the **Magic** switch next to the prompt. When enabled, the server translates
+the prompt first if translation is active, then expands it locally. Magic Prompt
+uses the official encoder for expansion, including when Heretic is used for image
+conditioning.
+
+**Make POVs** uses the current canvas as the reference for each horizontal or
+vertical viewpoint. Each view is a separate 12-step edit with a camera
+instruction. The selected style supplies the Ideogram 4.6 checkpoint.
+
 ## Generate or edit with Krea 2
 
 **A style preset is a bundle: checkpoint + sampler settings + LoRAs.** Identity Edit V2

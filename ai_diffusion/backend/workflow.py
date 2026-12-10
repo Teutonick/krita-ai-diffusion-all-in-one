@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import math
 import random
 from copy import copy
@@ -130,7 +131,7 @@ def load_checkpoint_with_lora(
     if model_info is None:
         raise RuntimeError(f"Style checkpoint {checkpoint.checkpoint} not found")
 
-    clip, vae = None, None
+    clip, vae, magic_clip = None, None, None
     match model_info.format:
         case FileFormat.checkpoint:
             model, clip, vae = w.load_checkpoint(model_info.filename)
@@ -175,6 +176,15 @@ def load_checkpoint_with_lora(
             case Arch.minimax_h3_image:
                 encoder = te.find("h3_qwen3vl") if h3_pose else te.find("h3_heretic")
                 clip = w.load_clip(encoder or te.find("h3_heretic") or te["h3_qwen3vl"], "minimax")
+            case Arch.ideogram46:
+                stock = te["qwen_3vl_8b"]
+                heretic = te.find("heretic") if checkpoint.ideogram_heretic else None
+                clip = w.load_clip(heretic or stock, type="ideogram4")
+                if checkpoint.ideogram_magic:
+                    stock_clip = w.load_clip(stock, type="ideogram4") if heretic else clip
+                    _, magic_clip = w.load_lora(
+                        model, stock_clip, checkpoint.ideogram_magic, 0.0, 1.0
+                    )
             case Arch.moss:
                 clip = w.load_clip(te["qwen_3.5_9b"], type="moss_image")
             case _:
@@ -195,6 +205,7 @@ def load_checkpoint_with_lora(
     for lora in checkpoint.loras:
         filename = lora.name.replace("\\", "/").rsplit("/", 1)[-1].lower()
         if (arch, filename) in (
+            (Arch.ideogram46, ideogram46_live_lora),
             (Arch.moss, moss_live_lora),
             (Arch.moss, moss_pose_lora),
             (Arch.minimax_h3_image, h3_live_lora),
@@ -226,7 +237,7 @@ def load_checkpoint_with_lora(
     if arch.supports_attention_guidance and checkpoint.self_attention_guidance:
         model = w.apply_self_attention_guidance(model)
 
-    return model, Clip(clip, arch), vae
+    return model, Clip(clip, arch, magic_clip), vae
 
 
 def vae_encode(w: ComfyWorkflow, vae: Output, image: Output, tiled: bool):
@@ -349,6 +360,7 @@ class Control:
 class Clip(NamedTuple):
     model: Output
     arch: Arch
+    magic: Output | None = None
 
 
 class TextPrompt:
@@ -446,6 +458,7 @@ class Conditioning:
     style_prompt: str = ""
     edit_reference: bool = False
     krea2_ref_boost: float = 1.0
+    seed: int = 0
 
     @staticmethod
     def from_input(
@@ -467,6 +480,7 @@ class Conditioning:
             i.style,
             i.edit_reference,
             ref_boost,
+            sampling.seed if sampling else 0,
         )
 
     def copy(self):
@@ -478,6 +492,7 @@ class Conditioning:
             self.style_prompt,
             self.edit_reference,
             self.krea2_ref_boost,
+            self.seed,
         )
 
     def downscale(self, original: Extent, target: Extent):
@@ -520,9 +535,26 @@ def encode_prompt(
     clip: Clip,
     regions: Output | None,
     image: Output | None = None,
+    extent: Extent | None = None,
 ):
     ref_images = [image] if image is not None else []
-    ref_images += [c.image.load(w) for c in cond.all_control if c.mode.is_ip_adapter]
+    control_images = [c.image.load(w) for c in cond.all_control if c.mode.is_ip_adapter]
+    ref_images += control_images
+
+    if clip.magic is not None and cond.positive.text.strip():
+        text = merge_prompt(cond.positive.text, cond.style_prompt, cond.language)
+        translated = w.translate(text) if cond.language else text
+        magic_images = ref_images if cond.edit_reference else control_images
+        inputs: dict[str, Any] = {
+            f"images.image{index}": value for index, value in enumerate(magic_images[:50], 1)
+        }
+        if extent is not None and not magic_images:
+            inputs.update(width=extent.width, height=extent.height)
+        caption = w.add_cached(
+            "Ideogram46MagicPrompt", 1, clip=clip.magic, prompt=translated, seed=cond.seed, **inputs
+        )
+        positive = w.clip_text_encode(clip.model, caption)
+        return ConditioningOutput(positive, positive)
 
     if len(cond.regions) <= 1 or all(len(r.loras) == 0 for r in cond.regions):
         positive = cond.positive.encode(w, clip, cond.style_prompt, ref_images)
@@ -779,7 +811,7 @@ def apply_reference_conditioning(
         )
 
     match arch:
-        case Arch.flux2_4b | Arch.flux2_9b | Arch.qwen_e_p:
+        case Arch.flux2_4b | Arch.flux2_9b | Arch.qwen_e_p | Arch.ideogram46:
             if cond.edit_reference and input_latent:
                 prompt = add_ref(prompt, input_latent)
             for extra_image in extra_images:
@@ -975,7 +1007,7 @@ def generate(
             cond.positive = TextPrompt(layout, "")
             cond.style_prompt = ""
     latent = w.empty_latent_image(extent.initial, models.arch, misc.batch_count)
-    prompt = encode_prompt(w, cond, clip, regions)
+    prompt = encode_prompt(w, cond, clip, regions, extent=extent.initial)
     model, prompt = apply_control(w, model, prompt, cond.all_control, extent.initial, vae, models)
     if models.arch is Arch.krea2:
         model = apply_krea2_edit_patch(
@@ -1158,7 +1190,9 @@ def inpaint(
 
     model = apply_ip_adapter(w, model, cond_base.control, models)
     model = apply_regional_ip_adapter(w, model, cond_base.regions, extent.initial, models)
-    prompt = encode_prompt(w, cond_base, clip, regions)
+    prompt = encode_prompt(
+        w, cond_base, clip, regions, in_image if clip.magic is not None else None, extent.initial
+    )
     model, prompt = apply_control(
         w, model, prompt, cond_base.all_control, extent.initial, vae, models
     )
@@ -1217,7 +1251,14 @@ def inpaint(
 
         model, regions = apply_attention_mask(w, model, cond_upscale, clip, shape)
         model = apply_regional_ip_adapter(w, model, cond_upscale.regions, shape, models)
-        prompt_up = encode_prompt(w, cond_upscale, clip, regions)
+        prompt_up = encode_prompt(
+            w,
+            cond_upscale,
+            clip,
+            regions,
+            in_image if clip.magic is not None else None,
+            upscale_extent.desired,
+        )
 
         if params.use_inpaint_model and models.control.find(ControlMode.inpaint) is not None:
             hires_image = ImageOutput(images.hires_image)
@@ -1274,9 +1315,13 @@ def refine(
     in_image = w.load_image(image)
     in_image = scale_to_initial(extent, w, in_image, models)
     latent = vae_encode(w, vae, in_image, checkpoint.tiled_vae)
-    latent_batch = w.batch_latent(latent, misc.batch_count)
+    is_ideogram_edit = models.arch is Arch.ideogram46 and cond.edit_reference
+    if is_ideogram_edit:
+        latent_batch = w.empty_latent_image(extent.initial, models.arch, misc.batch_count)
+    else:
+        latent_batch = w.batch_latent(latent, misc.batch_count)
     latent_batch = setup_latent_layers(w, latent_batch, extent.desired, misc.layer_count)
-    prompt = encode_prompt(w, cond, clip, regions, in_image)
+    prompt = encode_prompt(w, cond, clip, regions, in_image, extent.initial)
     model, prompt = apply_control(w, model, prompt, cond.all_control, extent.desired, vae, models)
     if models.arch is Arch.krea2:
         model = apply_krea2_edit_patch(
@@ -1289,6 +1334,17 @@ def refine(
     sampler = w.sampler_custom_advanced(model, prompt, latent_batch, models.arch, **sampler_params)
     sampler = pack_latent_layers(w, sampler, misc)
     out_image = vae_decode(w, vae, sampler, checkpoint.tiled_vae)
+    if is_ideogram_edit and "Ideogram46Snapback" in models.all.node_inputs:
+        out_image = w.add(
+            "Ideogram46Snapback",
+            1,
+            image=out_image,
+            reference=in_image,
+            change_threshold=15.0,
+            blur=8.0,
+            feather=60.0,
+            shade_match=True,
+        )
     out_image = w.nsfw_filter(out_image, sensitivity=misc.nsfw_filter)
     out_image = scale_to_target(extent, w, out_image, models)
     w.send_image(out_image)
@@ -1320,7 +1376,7 @@ def refine_region(
     in_mask = apply_grow_feather(w, in_mask, inpaint)
     initial_mask = scale_to_initial(extent, w, in_mask, models, is_mask=True)
 
-    prompt = encode_prompt(w, cond, clip, regions, in_image)
+    prompt = encode_prompt(w, cond, clip, regions, in_image, extent.initial)
 
     if inpaint.use_inpaint_model and models.control.find(ControlMode.inpaint) is not None:
         cond.control.append(inpaint_control(in_image, initial_mask, models.arch))
@@ -1642,7 +1698,7 @@ def upscale_tiled(
     models: ModelDict,
 ):
     upscale_factor = extent.initial.width / extent.input.width
-    multiple = resolution.diffusion_multiple
+    multiple = resolution.latent_multiple(models.arch)
     if upscale.tile_overlap >= 0:
         layout = TileLayout(extent.initial, extent.desired.width, upscale.tile_overlap, multiple)
     else:
@@ -1920,6 +1976,7 @@ def prepare_prompts(
         Arch.flux2_9b: "image {}",
         Arch.qwen_e_p: "Picture {}",
         Arch.krea2: "image {}",
+        Arch.ideogram46: "image {}",
         Arch.minimax_h3_image: "<Picture {}>",
     }.get(arch, "")
 
@@ -1979,6 +2036,7 @@ def prepare_prompts(
 
 
 krea_live_lora = "krea2_turbo_2step_rank_64_lora_comfyui.safetensors"
+ideogram46_live_lora = "ideogram_4_turbotime_v1.safetensors"
 moss_live_lora = "moss_image_sft_3step_v1.0.safetensors"
 moss_pose_lora = "moss_image_sft_pose_control_lora.safetensors"
 h3_live_lora = "minimax_h3_pdmd_2nfe_comfyui.safetensors"
@@ -2000,12 +2058,20 @@ def _is_moss_pose_lora(name: str):
     return name.replace("\\", "/").rsplit("/", 1)[-1].lower() == moss_pose_lora
 
 
+def find_ideogram_magic(models: ClientModels):
+    if "Ideogram46MagicPrompt" in models.node_inputs:
+        return models.for_arch(Arch.ideogram46).lora.find("magic_prompt")
+    return None
+
+
 def supports_live_preview(style: Style, models: ClientModels, editing=False):
     checkpoint = style.preferred_checkpoint(models.checkpoints)
     filename = Path(checkpoint.replace("\\", "/")).name.lower()
     if checkpoint not in models.checkpoints:
         return False
     arch = resolve_arch(style, models)
+    if arch is Arch.ideogram46:
+        return models.supports_ideogram46
     if arch is Arch.minimax_h3_image:
         return all(
             node in models.node_inputs
@@ -2022,9 +2088,11 @@ def supports_live_preview(style: Style, models: ClientModels, editing=False):
 
 def find_live_lora(models: ClientModels, arch: Arch = Arch.krea2):
     filename = {
+        Arch.krea2: krea_live_lora,
+        Arch.ideogram46: ideogram46_live_lora,
         Arch.moss: moss_live_lora,
         Arch.minimax_h3_image: h3_live_lora,
-    }.get(arch, krea_live_lora)
+    }.get(arch)
     return next(
         (
             name
@@ -2076,6 +2144,27 @@ def prepare(
     i.models.dynamic_caching = perf.dynamic_caching
     i.models.tiled_vae = perf.tiled_vae
     arch = i.models.version = resolve_arch(style, models)
+
+    if arch is Arch.ideogram46:
+        i.models.ideogram_heretic = settings.ideogram_heretic
+        if settings.ideogram_magic and kind in (
+            WorkflowKind.generate,
+            WorkflowKind.refine,
+            WorkflowKind.refine_region,
+            WorkflowKind.inpaint,
+        ):
+            i.models.ideogram_magic = find_ideogram_magic(models) or ""
+        if not models.supports_ideogram46:
+            raise ValueError(_("Update ComfyUI to use the Ideogram 4.6 scheduler."))
+        steps = style.get_steps(is_live)[1]
+        if fast_preview:
+            adapter = find_live_lora(models, arch)
+            steps = 4 if adapter else 12
+            if adapter:
+                i.models.loras = [lora for lora in i.models.loras if lora.name != adapter]
+                i.models.loras.append(LoraInput(adapter, 1.0))
+        start_step = 0 if cond.edit_reference else min(steps - 1, round(steps * (1 - strength)))
+        i.sampling = SamplingInput("euler", "ideogram46", 1.0, steps, start_step, seed)
 
     is_moss_pose = arch is Arch.moss and cond.pose_guide is not None
     if is_moss_pose:
@@ -2132,8 +2221,10 @@ def prepare(
     if fast_preview:
         if not supports_live_preview(style, models, editing=is_moss_edit):
             raise ValueError(_("The selected model or adapter does not support Live Generation."))
-        if not is_moss_edit and not (
-            arch is Arch.minimax_h3_image and _h3_steps(i.models.checkpoint) == 2
+        if not (
+            is_moss_edit
+            or arch is Arch.ideogram46
+            or (arch is Arch.minimax_h3_image and _h3_steps(i.models.checkpoint) == 2)
         ):
             adapter = ensure(find_live_lora(models, arch))
             i.models.loras = [lora for lora in i.models.loras if lora.name != adapter]
@@ -2162,6 +2253,7 @@ def prepare(
     if fast_preview:
         target = canvas if isinstance(canvas, Extent) else canvas.extent
         preview_limit = {
+            Arch.ideogram46: 768,
             Arch.krea2: perf.krea2_live_resolution,
             Arch.minimax_h3_image: perf.h3_live_resolution,
         }.get(arch, 512)
@@ -2278,9 +2370,10 @@ def prepare(
         else:
             tile_size = 1024
         tile_size = max(tile_size, target_extent.longest_side // 12)  # max 12x12 tiles total
-        tile_size = multiple_of(tile_size - 128, resolution.diffusion_multiple)
+        multiple = resolution.latent_multiple(arch)
+        tile_size = multiple_of(tile_size - 128, multiple)
         tile_size = Extent(tile_size, tile_size)
-        initial_extent = target_extent.multiple_of(resolution.diffusion_multiple)
+        initial_extent = target_extent.multiple_of(multiple)
         extent = ExtentInput(canvas.extent, initial_extent, tile_size, target_extent)
         i.images = ImageInput(extent, canvas)
         assert upscale is not None
@@ -2656,6 +2749,85 @@ def prepare_pov_prompt(prompt: str, seed: int, camera_lora: str, models: ClientM
     return (text + _collect_lora_triggers(loras, files)).strip(), loras
 
 
+def ideogram_pov_prompt(view: CameraView):
+    azimuth = (view.azimuth + 180) % 360 - 180
+    if azimuth == -180:
+        direction = "a direct rear view"
+        orbit = "Orbit the camera 180 degrees around the scene center to the opposite side."
+    elif azimuth == 0:
+        direction = "a front view"
+        orbit = "Keep the camera aligned horizontally with the original viewpoint."
+    else:
+        side = "right" if azimuth > 0 else "left"
+        if abs(azimuth) == 90:
+            direction = f"a strict {side}-side view"
+        elif abs(azimuth) > 90:
+            direction = f"a rear-{side} three-quarter view"
+        else:
+            direction = f"a front-{side} three-quarter view"
+        orbit = (
+            f"Orbit the camera {abs(azimuth):g} degrees toward the viewer's {side} "
+            "around the scene center from the original viewpoint."
+        )
+    elevation = "Keep the camera at the original height."
+    if view.elevation > 0:
+        direction += " from high above"
+        elevation = (
+            f"Raise the camera {abs(view.elevation):g} degrees above the level view and aim it down. "
+            "Show the upper surfaces and the layout seen from above."
+        )
+    elif view.elevation < 0:
+        direction += " from low below"
+        elevation = (
+            f"Lower the camera {abs(view.elevation):g} degrees below the level view and aim it up. "
+            "Show undersides and the upward perspective."
+        )
+    caption = {
+        "high_level_instruction": (f"Re-render the scene from image 1 in {direction}."),
+        "content_change_instructions": [
+            {
+                "type": "perspective_shift",
+                "desc": (
+                    f"{orbit} {elevation} Render image 1 in {direction}. "
+                    "Keep the scene fixed in space. Change the visible surfaces, overlap and "
+                    "background perspective to match the displaced camera. Keep the scene center "
+                    "in frame at the original viewing distance."
+                ),
+            }
+        ],
+        "content_that_stay_the_same": [],
+        "style_change_instructions": [],
+        "style_that_stay_the_same": [
+            {
+                "type": "style_reference",
+                "desc": "Preserve the visual style, materials, lighting and palette of image 1.",
+            }
+        ],
+    }
+    return json.dumps({"instruction_caption": caption}, separators=(",", ":"), ensure_ascii=False)
+
+
+def ideogram_make_pov(w: ComfyWorkflow, i: WorkflowInput, models: ClientModels):
+    checkpoint = ensure(i.models)
+    sampling = ensure(i.sampling)
+    arch = Arch.ideogram46
+    model, clip, vae = load_checkpoint_with_lora(w, replace(checkpoint, loras=[]), models)
+    source = w.load_image(i.image)
+    reference = w.vae_encode(vae, source)
+    positive = w.clip_text_encode(clip.model, ideogram_pov_prompt(ensure(i.camera_view)))
+    positive = w.reference_latent(positive, reference)
+    prompt = ConditioningOutput(positive, positive)
+    latent = w.empty_latent_image(i.image.extent, arch)
+    samples = w.sampler_custom_advanced(
+        model, prompt, latent, arch, **_sampler_params(sampling, i.image.extent)
+    )
+    output = w.nsfw_filter(w.vae_decode(vae, samples), i.nsfw_filter)
+    if i.image.extent != i.extent.target:
+        output = w.scale_image(output, i.extent.target)
+    w.send_image(output)
+    return w
+
+
 def make_pov(w: ComfyWorkflow, i: WorkflowInput, models: ClientModels):
     checkpoint = ensure(i.models)
     view = ensure(i.camera_view)
@@ -2924,6 +3096,8 @@ def create(i: WorkflowInput, models: ClientModels, comfy_mode=ComfyRunMode.serve
     if i.kind is WorkflowKind.pov:
         if i.models and i.models.version is Arch.minimax_h3_image:
             return minimax_h3_image(workflow, i, models)
+        if i.models and i.models.version is Arch.ideogram46:
+            return ideogram_make_pov(workflow, i, models)
         return make_pov(workflow, i, models)
     if (
         i.models

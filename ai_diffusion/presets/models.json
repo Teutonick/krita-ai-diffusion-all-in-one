@@ -1,6 +1,30 @@
 {
   "required": [
     {
+      "id": "text_encoder-qwen_3vl_8b-ideogram46",
+      "name": "Ideogram 4.6 Qwen3-VL 8B",
+      "files": [
+        {
+          "path": "models/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors"
+        }
+      ],
+      "alternatives": [
+        "models/text_encoders/qwen3vl_8b_bf16.safetensors",
+        "models/text_encoders/qwen3vl_8b_fp8_scaled.safetensors"
+      ]
+    },
+    {
+      "id": "vae-default-ideogram46",
+      "name": "Ideogram 4.6 VAE",
+      "files": [
+        {
+          "path": "models/vae/flux2-vae.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"
+        }
+      ]
+    },
+    {
       "id": [
         "clip_vision-ip_adapter-sd15",
         "clip_vision-ip_adapter-sdxl"
@@ -471,6 +495,26 @@
         {
           "path": "models/diffusion_models/moss_image_base_bf16.safetensors",
           "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_base_bf16.safetensors"
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-int8_convrot-ideogram46",
+      "name": "Ideogram 4.6 Dev (INT8)",
+      "files": [
+        {
+          "path": "models/diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+          "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_int8_convrot.safetensors"
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-bf16-ideogram46",
+      "name": "Ideogram 4.6 Dev (BF16)",
+      "files": [
+        {
+          "path": "models/diffusion_models/ideogram_4.6_bf16.safetensors",
+          "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_bf16.safetensors"
         }
       ]
     }
@@ -990,6 +1034,37 @@
           "path": "models/loras/krea2_general_edit_v2.safetensors",
           "url": "https://huggingface.co/conradlocke/krea2-identity-edit/resolve/f33b26291c640e8ec50b0da420bfee3c9a660daa/krea2_general_edit_v2.safetensors",
           "sha256": "fb5315477444c8df6dea2ad347a852bd90e97ab0f9109f4100a39714a7a09356"
+        }
+      ]
+    },
+    {
+      "id": "lora-live_generation-ideogram46",
+      "name": "Ideogram 4.6 TurboTime LoRA (4-step Live)",
+      "files": [
+        {
+          "path": "models/loras/ideogram_4_turbotime_v1.safetensors",
+          "url": "https://huggingface.co/akhaliq/Ideogram-4.6-dev-TurboTime/resolve/2182c7522c08a89876219ff2bc7d6107300a00a4/ideogram_4_turbotime_v1.safetensors",
+          "sha256": "e44a95e54b417d90492538f0bdfdb73be4f2234399035a10fa53f534399672ef"
+        }
+      ]
+    },
+    {
+      "id": "text_encoder-heretic-ideogram46",
+      "name": "Qwen3-VL-8B Heretic (INT8, experimental)",
+      "files": [
+        {
+          "path": "models/text_encoders/qwen3-vl-8b-heretic-1.3.0-int8convrot.safetensors",
+          "url": "https://huggingface.co/craftingmod/Qwen3-VL-8B-Heretic-INT8/resolve/main/qwen3-vl-8b-heretic-1.3.0-int8convrot.safetensors"
+        }
+      ]
+    },
+    {
+      "id": "lora-magic_prompt-ideogram46",
+      "name": "Ideogram 4.6 Magic Prompt LoRA",
+      "files": [
+        {
+          "path": "models/loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+          "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors"
         }
       ]
     }

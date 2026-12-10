@@ -61,6 +61,74 @@ async def test_download(mode):
         await runner.cleanup()
 
 
+@pytest.mark.parametrize("fail", [False, True])
+@qtapp
+async def test_upgrade_preserves_models_before_installing_components(tmp_path, monkeypatch, fail):
+    managed = Server(str(tmp_path))
+    comfy = tmp_path / "ComfyUI"
+    models = comfy / "models"
+    models.mkdir(parents=True)
+    (models / "existing.safetensors").write_bytes(b"existing model")
+    managed.comfy_dir = comfy
+    managed.version = "previous"
+    managed._version_file.write_text("previous cuda")
+    managed.state = ServerState.update_required
+    monkeypatch.setattr(managed, "check_install", lambda: None)
+
+    async def install(callback, *, preserve_data):
+        models.mkdir(parents=True)
+        (models / "placeholder").touch()
+        preserve_data()
+        assert (models / "existing.safetensors").is_file()
+        (models / "component.ckpt").write_bytes(b"component data")
+        if fail:
+            raise RuntimeError("component failure")
+
+    monkeypatch.setattr(managed, "install", install)
+    backup = tmp_path / f"upgrade-{resources.version}"
+    if fail:
+        with pytest.raises(RuntimeError, match="component failure"):
+            await managed.upgrade(lambda _: None)
+        assert managed._version_file.read_text() == "previous cuda"
+        assert (backup / "failed-ComfyUI").is_dir()
+    else:
+        await managed.upgrade(lambda _: None)
+        assert managed._version_file.read_text().startswith(resources.version)
+        assert (backup / "ComfyUI").is_dir()
+    assert (models / "existing.safetensors").read_bytes() == b"existing model"
+    assert (models / "component.ckpt").read_bytes() == b"component data"
+    assert (backup / "new-defaults/models/placeholder").is_file()
+
+
+@qtapp
+async def test_ideogram_download_access_error(tmp_path, monkeypatch, caplog):
+    managed = Server(str(tmp_path))
+    model = Path("models/diffusion_models/ideogram_4.6_int8_convrot.safetensors")
+    package = "checkpoint-int8_convrot-ideogram46"
+    token = "test_read_token_not_for_logs"
+    managed._python_cmd = Path("python")
+    progress = []
+
+    async def download(name, command, cwd, callback, *, env):
+        assert token not in command
+        assert env == {"HF_TOKEN": token, "HF_HUB_DISABLE_PROGRESS_BARS": "0"}
+        callback("download", "HF_PROGRESS 450000000 1000000000 25000000.000")
+        raise RuntimeError(f"Traceback: HTTP 401 {token}")
+
+    monkeypatch.setattr(server, "_execute_process", download)
+    assert managed.needs_ideogram_access([package])
+    with pytest.raises(server.util.PluginError, match="Hugging Face denied access") as failure:
+        await managed._download_ideogram_checkpoint(
+            model, "Ideogram", lambda _, value: progress.append(value), token
+        )
+    assert progress[-1] == network.DownloadProgress(450, 1000, 25, 0.45)
+    assert "Traceback" not in str(failure.value)
+    assert token not in caplog.text
+    (tmp_path / model).parent.mkdir(parents=True)
+    (tmp_path / model).touch()
+    assert not managed.needs_ideogram_access([package])
+
+
 @qtapp
 async def test_https_download(pytestconfig):
     if pytestconfig.getoption("--ci"):

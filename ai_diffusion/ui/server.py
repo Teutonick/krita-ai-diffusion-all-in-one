@@ -41,7 +41,7 @@ from ..settings import Settings, settings
 from ..style import Arch
 from ..util import ensure
 from ..vnccs_pose import vnccs_component
-from .model_licenses import confirm_krea2_terms
+from .model_licenses import confirm_krea2_terms, request_ideogram_access
 from .theme import SignalBlocker, add_header, green, grey, highlight, red, set_text_clipped, yellow
 
 
@@ -179,10 +179,15 @@ class PackageGroupWidget(QWidget):
                 elif item.state is PackageState.disabled:
                     item.status.setText(_("Not supported"))
                     item.status.setStyleSheet(f"color:{grey}")
+                checked = item.state in [PackageState.selected, PackageState.installed]
+                if (
+                    item.state is PackageState.installed
+                    and self._package_id(item.package) == resources.ideogram46_heretic_id
+                ):
+                    checked = settings.ideogram_heretic
+                    item.status.setText(_("In use") if checked else _("Installed, inactive"))
                 with SignalBlocker(item.status):
-                    item.status.setChecked(
-                        item.state in [PackageState.selected, PackageState.installed]
-                    )
+                    item.status.setChecked(checked)
                     item.status.setEnabled(item.state is not PackageState.disabled)
         self._update_status()
 
@@ -244,7 +249,15 @@ class PackageGroupWidget(QWidget):
 
     def _handle_checkbox_toggle(self):
         for item in self._items:
-            if item.state in [PackageState.available, PackageState.selected]:
+            if (
+                item.state is PackageState.installed
+                and self._package_id(item.package) == resources.ideogram46_heretic_id
+            ):
+                checked = item.status.isChecked()
+                if checked != settings.ideogram_heretic:
+                    settings.ideogram_heretic = checked
+                    settings.save()
+            elif item.state in [PackageState.available, PackageState.selected]:
                 item.state = (
                     PackageState.selected if item.status.isChecked() else PackageState.available
                 )
@@ -293,8 +306,11 @@ class CustomPackageTab(QWidget):
         models = [
             m
             for m in resources.default_checkpoints + resources.optional_models
-            if m.id.kind not in (resources.ResourceKind.text_encoder, resources.ResourceKind.vae)
-            and m.id.string != "checkpoint-pdmd-minimax_h3_image"
+            if m.id.string == resources.ideogram46_heretic_id
+            or (
+                m.id.kind not in (resources.ResourceKind.text_encoder, resources.ResourceKind.vae)
+                and m.id.string != "checkpoint-pdmd-minimax_h3_image"
+            )
         ]
         families = [
             (_("Stable Diffusion 1.5"), (Arch.sd15,)),
@@ -714,11 +730,19 @@ class ServerWidget(QWidget):
         self.update_ui()
         self.state_changed.emit()
 
+    def _model_download_token(self):
+        if self._server.needs_ideogram_access(self.selected_models):
+            return request_ideogram_access(self)
+        return ""
+
     async def _install(self):
         try:
             if model_licenses.requires_acceptance(self.selected_models) and not confirm_krea2_terms(
                 self
             ):
+                return
+            token = self._model_download_token()
+            if token is None:
                 return
             self._server.enable_model_components(self.selected_models)
             await self._prepare_for_install()
@@ -740,7 +764,7 @@ class ServerWidget(QWidget):
                 dict.fromkeys([*self.selected_models, *self._server.pov_model_dependencies()])
             )
             if models:
-                await self._server.download(models, self._handle_progress)
+                await self._server.download(models, self._handle_progress, huggingface_token=token)
 
             self.selected_models = []
             self._custom_tab.update_installed()
@@ -868,13 +892,18 @@ class ServerWidget(QWidget):
             self
         ):
             return
+        token = self._model_download_token()
+        if token is None:
+            return
         await self._prepare_for_install()
         try:
             self._server.enable_model_components(self.selected_models)
             await self._server.uninstall(self._handle_progress, delete_models=False)
             await self._server.install(self._handle_progress)
             if len(self.selected_models) > 0:
-                await self._server.download(self.selected_models, self._handle_progress)
+                await self._server.download(
+                    self.selected_models, self._handle_progress, huggingface_token=token
+                )
         except Exception as e:
             self.show_error(e)
         finally:
@@ -948,9 +977,13 @@ class ServerWidget(QWidget):
             self._launch_button.setEnabled(False)
             self._manage_button.setEnabled(False)
         elif state is ServerState.update_required:
-            text = _("Upgrade required") + f": v{self._server.version} -> v{resources.version}"
+            installed = self._server.comfy_release
             if self._server.version == "incomplete":
                 text = _("Previous installation is incomplete")
+            elif installed and installed != resources.comfy_release:
+                text = _("ComfyUI update required") + f" ({installed} → {resources.comfy_release})"
+            else:
+                text = _("Managed server components need an update")
             self._status_label.setText(text)
             self._status_label.setStyleSheet(f"color:{yellow};font-weight:bold")
             self._launch_button.setText(_("Upgrade"))

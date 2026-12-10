@@ -251,6 +251,12 @@ class ClientModels:
         # Search for architecture-agnostic model
         return self.resources.get(id._replace(arch=Arch.all).string)
 
+    @property
+    def supports_ideogram46(self):
+        return "alpha" in self.node_inputs.params("Ideogram4Scheduler", "optional") or (
+            "alpha" in self.node_inputs.params("Ideogram4Scheduler", "required")
+        )
+
     def arch_of(self, checkpoint: str):
         if info := self.checkpoints.get(checkpoint):
             return info.arch

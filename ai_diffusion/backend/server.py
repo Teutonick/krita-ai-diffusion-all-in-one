@@ -11,7 +11,7 @@ from enum import Enum
 from hashlib import file_digest
 from itertools import chain
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 from typing import NamedTuple
 
 from PyQt5.QtNetwork import QNetworkAccessManager, QSslSocket
@@ -107,6 +107,17 @@ class Server:
         self.backend = backend or settings.server_backend
         self.check_install()
 
+    @property
+    def comfy_release(self):
+        if self.comfy_dir is not None:
+            try:
+                version = (self.comfy_dir / "comfyui_version.py").read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                return None
+            if match := re.search(r'^__version__\s*=\s*["\']([0-9.]+)["\']', version, re.MULTILINE):
+                return match[1]
+        return None
+
     def check_install(self):
         self.missing_resources = []
         self._cache_dir = self.path / ".cache"
@@ -195,7 +206,7 @@ class Server:
         if self._process is not None and self._process.returncode is None:
             self.state = ServerState.running if self.url is not None else ServerState.starting
 
-    async def _install(self, cb: InternalCB):
+    async def _install(self, cb: InternalCB, *, preserve_data: Callable[[], None] | None = None):
         self.state = ServerState.installing
         cb("Installing", f"Installation started in {self.path}")
         if self.backend is ServerBackend.directml:
@@ -220,6 +231,8 @@ class Server:
         comfy_dir = self.comfy_dir or self.path / "ComfyUI"
         if not self.has_comfy:
             await try_install(comfy_dir, self._install_comfy, comfy_dir, network, cb)
+        if preserve_data is not None:
+            preserve_data()
 
         for pkg in chain(
             resources.required_custom_nodes,
@@ -229,7 +242,8 @@ class Server:
             dir = comfy_dir / "custom_nodes" / pkg.folder
             await install_if_missing(dir, self._install_custom_node, pkg, network, cb)
 
-        self._version_file.write_text(f"{resources.version} {self.backend.name}")
+        if preserve_data is None:
+            self._version_file.write_text(f"{resources.version} {self.backend.name}")
         self.state = ServerState.stopped
         cb("Finished", f"Installation finished in {self.path}")
         self.check_install()
@@ -644,7 +658,7 @@ class Server:
                 "\nfrom .krita_pov import node_mappings\nNODE_CLASS_MAPPINGS.update(node_mappings)\n"
             )
 
-    async def install(self, callback: Callback):
+    async def install(self, callback: Callback, *, preserve_data: Callable[[], None] | None = None):
         def cb(stage: str, message: str | DownloadProgress):
             out_message = ""
             progress = None
@@ -664,19 +678,39 @@ class Server:
                 ServerState.update_required,
             )
 
-            await self._install(cb)
+            await self._install(cb, preserve_data=preserve_data)
         except Exception as e:
             log.exception(f"Installation failed: {e}")
             self.state = ServerState.stopped
             self.check_install()
             raise RuntimeError(parse_common_errors(str(e)))
 
-    async def download(self, packages: list[str], callback: Callback):
+    @staticmethod
+    def _ideogram_requires_access(resource: ModelResource):
+        return resource.arch is Arch.ideogram46 and (
+            resource.id.kind is resources.ResourceKind.checkpoint
+            or resource.id.string == resources.ideogram46_magic_id
+        )
+
+    def needs_ideogram_access(self, packages: list[str]):
+        return any(
+            self._ideogram_requires_access(resource)
+            and resource.id.string in packages
+            and not resource.exists_in(self.path)
+            and not (self.comfy_dir and resource.exists_in(self.comfy_dir))
+            for resource in chain(resources.default_checkpoints, resources.optional_models)
+        )
+
+    async def download(
+        self, packages: list[str], callback: Callback, *, huggingface_token: str = ""
+    ):
         def cb(stage: str, message: str | DownloadProgress):
             if isinstance(message, str):
                 log.info(message)
             progress = message if isinstance(message, DownloadProgress) else None
-            callback(InstallationProgress(stage, progress))
+            callback(
+                InstallationProgress(stage, progress, message if isinstance(message, str) else "")
+            )
 
         model_licenses.require_accepted(packages)
         prev_state = self.state
@@ -703,18 +737,79 @@ class Server:
                 model_licenses.install_documents(
                     self.path, accepted_at=settings.krea2_v2_license_accepted_at
                 )
+            to_install.sort(key=lambda resource: not self._ideogram_requires_access(resource))
             for resource in to_install:
                 if not resource.exists_in(self.path) and not resource.exists_in(self.comfy_dir):
                     for file in resource.files:
                         target_file = self.path / file.path
                         target_file.parent.mkdir(parents=True, exist_ok=True)
-                        await _download_cached(resource.name, network, file.url, target_file, cb)
+                        if self._ideogram_requires_access(resource):
+                            await self._download_ideogram_checkpoint(
+                                file.path, resource.name, cb, huggingface_token
+                            )
+                        else:
+                            await _download_cached(
+                                resource.name, network, file.url, target_file, cb
+                            )
+                if resource.id.string == resources.ideogram46_heretic_id:
+                    settings.ideogram_heretic = True
+                    settings.save()
         except Exception as e:
             log.exception(f"Download failed: {e}")
             raise
         finally:
             self.state = prev_state
             self.check_install()
+
+    async def _download_ideogram_checkpoint(
+        self, path: Path, name: str, cb: InternalCB, token: str = ""
+    ):
+        assert self._python_cmd is not None, "Install the managed server before downloading models"
+        stage = f"{_('Downloading')} {name}"
+        cb(stage, _("Connecting to Hugging Face…"))
+
+        def report(_stage: str, message: str | DownloadProgress):
+            if isinstance(message, str) and (
+                match := re.fullmatch(r"HF_PROGRESS (\d+) (\d+) (\d+(?:\.\d+)?)", message)
+            ):
+                received, total, rate = map(float, match.groups())
+                fraction = min(received / total, 1.0) if total else -1.0
+                cb(stage, DownloadProgress(received / 1e6, total / 1e6, rate / 1e6, fraction))
+            elif isinstance(message, str) and message:
+                log.info(message.replace(token, "[redacted]") if token else message)
+
+        try:
+            await _execute_process(
+                name,
+                [
+                    self._python_cmd,
+                    "-su",
+                    Path(__file__).with_name("huggingface_download.py"),
+                    resources.ideogram46_model_repo,
+                    path.relative_to("models").as_posix(),
+                    self.path / "models",
+                ],
+                self.path,
+                report,
+                env={
+                    "HF_HUB_DISABLE_PROGRESS_BARS": "0",
+                    **({"HF_TOKEN": token} if token else {}),
+                },
+            )
+        except RuntimeError as error:
+            details = str(error)
+            if token:
+                details = details.replace(token, "[redacted]")
+            log.error("Ideogram download failed: %s", details)
+            if re.search(r"\b(401|403)\b|GatedRepoError", details):
+                raise util.PluginError(
+                    _(
+                        "Hugging Face denied access. Accept the Ideogram 4.6 terms and use a read token from the same account."
+                    )
+                ) from None
+            raise util.PluginError(
+                _("Ideogram download failed. See the server log for details.")
+            ) from None
 
     async def upgrade(self, callback: Callback):
         assert self.state is ServerState.update_required and self.comfy_dir is not None
@@ -723,63 +818,57 @@ class Server:
             log.info(message)
             callback(InstallationProgress("Upgrading", message=message))
 
-        old_version = self.version
-        info(f"Starting upgrade from {old_version} to {resources.version}")
+        info(f"Starting upgrade from {self.version} to {resources.version}")
+        previous_marker = self._version_file.read_bytes() if self._version_file.exists() else None
         comfy_dir = self.comfy_dir
         upgrade_dir = self.path / f"upgrade-{resources.version}"
+        if upgrade_dir.exists():
+            upgrade_dir = Path(mkdtemp(prefix=upgrade_dir.name + "-", dir=self.path))
+        else:
+            upgrade_dir.mkdir()
         upgrade_comfy_dir = upgrade_dir / "ComfyUI"
-        keep_paths = [
-            Path("models"),
-            Path("custom_nodes", "comfyui_controlnet_aux", "ckpts"),
-        ]
+        migrated: list[Path] = []
+
+        def migrate(path: Path):
+            source = upgrade_comfy_dir / path
+            if os.path.lexists(source):
+                info(f"Restoring {path} from the server backup")
+                _move_upgrade_path(source, comfy_dir / path, upgrade_dir / "new-defaults" / path)
+                migrated.append(path)
+
+        def preserve_data():
+            # Restore shared model links before optional components look for their assets.
+            for path in map(Path, ("models", "input", "output", "user")):
+                migrate(path)
+            _upgrade_extra_model_paths(upgrade_comfy_dir, comfy_dir)
+
         info(f"Backing up {comfy_dir} to {upgrade_comfy_dir}")
-        if upgrade_comfy_dir.exists():
-            raise RuntimeError(
-                _(
-                    "Backup folder {dir} already exists! Please make sure it does not contain any valuable data such as checkpoints or other models you downloaded. Then delete the folder and try again.",
-                    dir=upgrade_comfy_dir,
-                )
-            )
-        upgrade_comfy_dir.parent.mkdir(exist_ok=True)
-        shutil.move(comfy_dir, upgrade_comfy_dir)
+        comfy_dir.rename(upgrade_comfy_dir)
         self.comfy_dir = None
 
         try:
             _clean_embedded_python(self.path, callback)
             _clean_system_venv(self.path, self._uv_cmd, callback)
-            await self.install(callback)
-        except Exception as e:
-            if upgrade_comfy_dir.exists():
-                log.warning(f"Error during upgrade: {e!s} - Restoring {upgrade_comfy_dir}")
-                safe_remove_dir(comfy_dir)
-                shutil.move(upgrade_comfy_dir, comfy_dir)
-                self._version_file.write_text(f"{old_version} {self.backend.name}")
-                self.check_install()
+            await self.install(callback, preserve_data=preserve_data)
+            migrate(Path("custom_nodes", "comfyui_controlnet_aux", "ckpts"))
+            self._version_file.write_text(f"{resources.version} {self.backend.name}")
+            self.check_install()
+        except (Exception, asyncio.CancelledError):
+            for path in reversed(migrated):
+                (comfy_dir / path).rename(upgrade_comfy_dir / path)
+            if comfy_dir.exists():
+                comfy_dir.rename(upgrade_dir / "failed-ComfyUI")
+            upgrade_comfy_dir.rename(comfy_dir)
+            if previous_marker is None:
+                self._version_file.unlink(missing_ok=True)
+            else:
+                self._version_file.write_bytes(previous_marker)
+            self.check_install()
             raise
 
-        try:
-            _upgrade_models_dir(upgrade_comfy_dir / "models", self.path / "models")
-            for path in keep_paths:
-                src = upgrade_comfy_dir / path
-                dst = comfy_dir / path
-                if src.exists():
-                    info(f"Migrating {dst}")
-                    safe_remove_dir(dst)  # Remove placeholder
-                    shutil.move(src, dst)
-            _upgrade_extra_model_paths(upgrade_comfy_dir, comfy_dir)
-            self.check_install()
-
-            # Clean up temporary directory
-            safe_remove_dir(upgrade_dir)
-            info(message=f"Finished upgrade to {resources.version}")
-        except Exception as e:
-            log.error(f"Error during upgrade: {e!s}")
-            raise RuntimeError(
-                _("Error during model migration")
-                + f": {e!s}\n"
-                + _("Some models remain in")
-                + f" {upgrade_comfy_dir}"
-            )
+        info(
+            f"Finished upgrade to {resources.version}. Previous server files are in {upgrade_dir}."
+        )
 
     async def start(self, port: int | None = None):
         if self._start_task is not None and not self._start_task.done():
@@ -1437,13 +1526,12 @@ def _upgrade_extra_model_paths(src_dir: Path, dst_dir: Path):
         _configure_extra_model_paths(dst_dir)
 
 
-def _upgrade_models_dir(src_dir: Path, dst_dir: Path):
-    if src_dir.exists() and not dst_dir.exists():
-        log.info(f"Moving {src_dir} to {dst_dir}")
-        try:
-            shutil.move(src_dir, dst_dir)
-        except Exception as e:
-            log.error(f"Could not move model folder to new location: {e!s}")
+def _move_upgrade_path(source: Path, destination: Path, defaults: Path):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if os.path.lexists(destination):
+        defaults.parent.mkdir(parents=True, exist_ok=True)
+        destination.rename(defaults)
+    source.rename(destination)
 
 
 def _clean_embedded_python(server_dir: Path, cb: Callback):

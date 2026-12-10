@@ -7,12 +7,14 @@ from PyQt5.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QLabel,
+    QLineEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-from ..backend import model_licenses
+from ..backend import model_licenses, resources
+from ..localization import translate as _
 from .theme import grey
 
 
@@ -89,3 +91,57 @@ def confirm_krea2_terms(parent: QWidget | None = None):
         return False
     model_licenses.acknowledge()
     return True
+
+
+class IdeogramAccessDialog(QDialog):
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle(_("Download Ideogram 4.6 Dev"))
+        self.setMinimumWidth(440)
+        layout = QVBoxLayout(self)
+
+        instructions = QLabel(
+            _("Sign in to Hugging Face and accept the model terms in your browser."), self
+        )
+        instructions.setWordWrap(True)
+        layout.addWidget(instructions)
+
+        repo = resources.ideogram46_model_repo
+        links = QLabel(
+            f'<a href="https://huggingface.co/{repo}">{_("Open model terms")}</a>'
+            f'<br><a href="https://huggingface.co/settings/tokens">{_("Create a read token")}</a>',
+            self,
+        )
+        links.setOpenExternalLinks(True)
+        layout.addWidget(links)
+
+        label = QLabel(_("Hugging Face read token"), self)
+        self.token = QLineEdit(self)
+        self.token.setEchoMode(QLineEdit.Password)
+        self.token.setPlaceholderText("hf_…")
+        label.setBuddy(self.token)
+        layout.addWidget(label)
+        layout.addWidget(self.token)
+
+        note = QLabel(
+            _(
+                "The token is used for this download only. Leave it empty if Hugging Face CLI is already signed in."
+            ),
+            self,
+        )
+        note.setWordWrap(True)
+        layout.addWidget(note)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel, Qt.Orientation.Horizontal, self)
+        buttons.addButton(QPushButton(_("Download"), self), QDialogButtonBox.AcceptRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+
+def request_ideogram_access(parent: QWidget):
+    dialog = IdeogramAccessDialog(parent)
+    token = dialog.token.text().strip() if dialog.exec_() == QDialog.Accepted else None
+    dialog.token.clear()
+    dialog.deleteLater()
+    return token

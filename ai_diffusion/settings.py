@@ -199,6 +199,11 @@ class Settings(QObject):
     server_components: list[str]
     _server_components = Setting("Additional server components", [])
 
+    ideogram_heretic: bool
+    _ideogram_heretic = Setting("Use Ideogram Heretic encoder", False)
+    ideogram_magic: bool
+    _ideogram_magic = Setting("Use Ideogram Magic Prompt", False)
+
     krea2_v2_license_revision: str
     _krea2_v2_license_revision = Setting("Accepted Krea 2 Edit V2 terms revision", "")
 

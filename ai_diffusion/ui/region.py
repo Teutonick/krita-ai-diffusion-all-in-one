@@ -37,7 +37,7 @@ from PyQt5.QtWidgets import (
 )
 
 from .. import eventloop
-from ..backend import moss_layout, ollama, wangp, wangp_movie
+from ..backend import moss_layout, ollama, wangp, wangp_movie, workflow
 from ..backend.client import Client
 from ..backend.comfy_client import ComfyClient
 from ..backend.network import NetworkError
@@ -47,7 +47,7 @@ from ..backend.wangp_launcher import mcp_unavailable
 from ..document import LayerType
 from ..image import Bounds, Extent, Image
 from ..localization import translate as _
-from ..model.model import Error, ErrorKind
+from ..model.model import Error, ErrorKind, Workspace
 from ..model.properties import Binding
 from ..model.region import Region, RegionLink, RootRegion, translate_prompt
 from ..model.root import root
@@ -300,6 +300,16 @@ class ActiveRegionWidget(QFrame):
         )
         self._language_button.clicked.connect(self._toggle_translation_enabled)
 
+        self._magic_button = QToolButton(self)
+        self._magic_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self._magic_button.setText(_("Magic"))
+        self._magic_button.setCheckable(True)
+        self._magic_button.setVisible(False)
+        self._magic_button.setToolTip(
+            _("Expand the Ideogram prompt locally after translation. Adds time to generation.")
+        )
+        self._magic_button.toggled.connect(self._toggle_magic)
+
         font_height = QFontMetrics(self.font()).height()
         self._negative_warning = QLabel(self)
         self._negative_warning.setPixmap(theme.icon("alert").pixmap(font_height, font_height))
@@ -321,6 +331,7 @@ class ActiveRegionWidget(QFrame):
         buttons_layout.addWidget(self._enhance_button)
         buttons_layout.addStretch(1)
         buttons_layout.addWidget(self._negative_warning)
+        buttons_layout.addWidget(self._magic_button)
         buttons_layout.addWidget(self._language_button)
 
         prompt_tools_layout = QVBoxLayout()
@@ -417,8 +428,12 @@ class ActiveRegionWidget(QFrame):
             self._root._model.edit_mode_changed.connect(self._update_animadex_visibility),
             self._root._model.workspace_changed.connect(self._update_animadex_visibility),
             root.connection.models_changed.connect(self._update_animadex_visibility),
+            self._root._model.style_changed.connect(self._update_magic),
+            self._root._model.workspace_changed.connect(self._update_magic),
+            root.connection.models_changed.connect(self._update_magic),
         ]
         self._update_animadex_visibility()
+        self._update_magic()
         self._update_header()
         self._update_links()
         self._update_language()
@@ -543,6 +558,8 @@ class ActiveRegionWidget(QFrame):
             self._update_prompt_widgets()
         elif key == "prompt_translation":
             self._update_language()
+        elif key == "ideogram_magic":
+            self._update_magic()
         elif key == "ollama_enabled":
             self._enhance_button.setVisible(value)
         elif key == "animadex_enabled":
@@ -1686,6 +1703,24 @@ class ActiveRegionWidget(QFrame):
         self._wildcard_dialog.show()
         self._wildcard_dialog.raise_()
         self._wildcard_dialog.activateWindow()
+
+    def _toggle_magic(self, enabled: bool):
+        settings.ideogram_magic = enabled
+        settings.save()
+
+    def _update_magic(self, *_args):
+        model = self._root._model if self._root is not None else None
+        client = root.connection.client_if_connected
+        available = (
+            model is not None
+            and client is not None
+            and model.arch is Arch.ideogram46
+            and model.workspace in (Workspace.generation, Workspace.live)
+            and workflow.find_ideogram_magic(client.models) is not None
+        )
+        self._magic_button.setVisible(available)
+        with theme.SignalBlocker(self._magic_button):
+            self._magic_button.setChecked(settings.ideogram_magic)
 
     def _update_animadex_visibility(self, *_args):
         # AnimaDex triggers are made for Anima; with any other style they're noise.

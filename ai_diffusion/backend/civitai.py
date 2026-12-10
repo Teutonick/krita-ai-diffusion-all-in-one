@@ -38,6 +38,7 @@ civitai_base_models = {
     "zimage": ["ZImageTurbo"],
     "ernie": ["Ernie"],
     "krea2": ["Krea 2"],
+    "ideogram46": ["Ideogram 4.6"],
     "moss": ["MOSS Image"],
     "minimax_h3_image": ["MiniMax H3 Image"],
 }

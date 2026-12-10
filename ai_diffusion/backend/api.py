@@ -78,6 +78,8 @@ class CheckpointInput:
     dynamic_caching: bool = False
     tiled_vae: bool = False
     keep_live_models_loaded: bool = False
+    ideogram_heretic: bool = False
+    ideogram_magic: str = ""
 
 
 @dataclass

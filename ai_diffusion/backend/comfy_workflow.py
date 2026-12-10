@@ -358,7 +358,7 @@ class ComfyWorkflow:
         if arch.is_flux_like:
             positive = self.flux_guidance(cond.positive, cfg if cfg > 1 else 3.5)
             guider = self.basic_guider(model, positive)
-        elif cfg == 1.0:
+        elif cfg == 1.0 or arch is Arch.ideogram46:
             guider = self.basic_guider(model, cond.positive)
         else:
             guider = self.cfg_guider(model, cond, cfg)
@@ -385,6 +385,18 @@ class ComfyWorkflow:
         arch=Arch.sdxl,
         extent: Extent | None = None,
     ):
+        if arch is Arch.ideogram46:
+            extent = extent or Extent(1024, 1024)
+            return self.add(
+                "Ideogram4Scheduler",
+                1,
+                steps=steps,
+                width=extent.width,
+                height=extent.height,
+                mu=1.25,
+                std=2.25,
+                alpha=0.25,
+            )
         if scheduler in ("align_your_steps", "ays"):
             assert arch is Arch.sd15 or arch.is_sdxl_like
 
@@ -603,7 +615,7 @@ class ComfyWorkflow:
             or arch in (Arch.sd3, Arch.chroma, Arch.zimage, Arch.krea2)
         ):
             return self.add("EmptySD3LatentImage", 1, width=w, height=h, batch_size=batch_size)
-        if arch.is_flux2 or arch is Arch.ernie or arch is Arch.moss:
+        if arch.is_flux2 or arch in (Arch.ernie, Arch.moss, Arch.ideogram46):
             return self.add("EmptyFlux2LatentImage", 1, width=w, height=h, batch_size=batch_size)
         else:
             return self.add("EmptyLatentImage", 1, width=w, height=h, batch_size=batch_size)
