@@ -149,6 +149,8 @@ class ModelSync:
 
     def _save(self):
         model = self._model
+        if not model.document.is_valid:
+            return
         state = _serialize(model)
         if previous := model.live_generation.seed_settings_before_live:
             state.update(previous._asdict())
@@ -288,6 +290,8 @@ class ModelSync:
             log.exception(f"Failed to store result {job.params.name} in the document: {e}")
             raise
 
+        if not self._model.document.is_valid:
+            return
         self._model.document.annotate(f"result{slot}.webp", image_data)
         self._history.append(
             _HistoryResult(

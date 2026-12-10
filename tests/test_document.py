@@ -1,5 +1,6 @@
 import asyncio
 
+import pytest
 from krita import Document as MockDocument
 from krita import Krita, Selection
 from PyQt5.QtCore import QByteArray
@@ -147,3 +148,18 @@ def test_active_after_close_and_reopen():
     # Subsequent retrieval returns the same new wrapper.
     kd3 = KritaDocument.active()
     assert kd3 is kd2
+
+
+def test_closed_document_rejects_annotation_writes(monkeypatch):
+    doc = Krita.instance().openDocument("")
+    wrapped = KritaDocument.active()
+    assert wrapped is not None
+    doc.close()
+
+    def native_call(*args):
+        pytest.fail("A closed document must not be passed to Krita's annotation API")
+
+    monkeypatch.setattr(doc, "setAnnotation", native_call)
+    monkeypatch.setattr(doc, "removeAnnotation", native_call)
+    wrapped.annotate("ui.json", QByteArray(b"{}"))
+    wrapped.remove_annotation("ui.json")

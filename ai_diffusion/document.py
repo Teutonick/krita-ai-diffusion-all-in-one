@@ -310,14 +310,16 @@ class KritaDocument(Document):
         self._doc.resizeImage(0, 0, width, height)
 
     def annotate(self, key: str, value: QByteArray):
-        self._doc.setAnnotation(f"ai_diffusion/{key}", f"AI Diffusion Plugin: {key}", value)
+        if self.is_valid:
+            self._doc.setAnnotation(f"ai_diffusion/{key}", f"AI Diffusion Plugin: {key}", value)
 
     def find_annotation(self, key: str) -> QByteArray | None:
         result = self._doc.annotation(f"ai_diffusion/{key}")
         return result if result.size() > 0 else None
 
     def remove_annotation(self, key: str):
-        self._doc.removeAnnotation(f"ai_diffusion/{key}")
+        if self.is_valid:
+            self._doc.removeAnnotation(f"ai_diffusion/{key}")
 
     def add_pose_character(self, layer: Layer):
         assert layer.type is LayerType.vector
@@ -348,8 +350,9 @@ class KritaDocument(Document):
     @property
     def is_valid(self):
         # can be a document that has been closed, or one that hasn't finished initializing
-        return self._doc.activeNode() is not None and self._doc in acquire_elements(
-            Krita.instance().documents()
+        return (
+            self._doc in acquire_elements(Krita.instance().documents())
+            and self._doc.activeNode() is not None
         )
 
     @property

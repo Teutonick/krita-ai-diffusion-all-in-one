@@ -41,6 +41,7 @@ from ..settings import Settings, settings
 from ..style import Arch
 from ..util import ensure
 from ..vnccs_pose import vnccs_component
+from .model_inventory import InstalledModelsTab
 from .model_licenses import confirm_krea2_terms, request_ideogram_access
 from .theme import SignalBlocker, add_header, green, grey, highlight, red, set_text_clipped, yellow
 
@@ -624,10 +625,26 @@ class ServerWidget(QWidget):
             scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             tabs.addTab(scroll, tab.title)
 
+        self._installed_tab = InstalledModelsTab(srv, self._stop, self)
+        self._installed_tab.changed.connect(self._models_deleted)
+        tabs.addTab(self._installed_tab, _("Installed models"))
+        tabs.currentChanged.connect(
+            lambda: (
+                self._installed_tab.refresh()
+                if tabs.currentWidget() is self._installed_tab
+                else None
+            )
+        )
         layout.addWidget(tabs, 1)
 
         root.connection.state_changed.connect(self.update_ui)
         self.update_ui()
+
+    def _models_deleted(self):
+        self._server.check_install()
+        self._custom_tab.update_installed()
+        self.update_ui()
+        self.state_changed.emit()
 
     def _change_location(self):
         if settings.server_path != self._location_edit.text():
@@ -945,6 +962,7 @@ class ServerWidget(QWidget):
             self.update_ui()
 
     def update_ui(self):
+        self._installed_tab.update_actions()
         if self._location_edit.text() != settings.server_path:
             self._location_edit.setText(settings.server_path)
         backends = ServerBackend.supported()

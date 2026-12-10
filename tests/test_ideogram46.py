@@ -145,7 +145,10 @@ def test_ideogram46_pov_graph(views):
 
 @pytest.mark.parametrize("editing", [False, True])
 @pytest.mark.parametrize("use_heretic", [False, True])
-def test_magic_after_translation_uses_separate_clip(monkeypatch, editing, use_heretic):
+@pytest.mark.parametrize("magic_enabled", [False, True])
+def test_magic_after_translation_uses_separate_clip(
+    monkeypatch, editing, use_heretic, magic_enabled
+):
     arch = Arch.ideogram46
     checkpoint = "ideogram_4.6_int8_convrot.safetensors"
     default = "qwen3vl_8b_int8_convrot.safetensors"
@@ -164,7 +167,7 @@ def test_magic_after_translation_uses_separate_clip(monkeypatch, editing, use_he
         "Ideogram46MagicPrompt": {},
     })
     monkeypatch.setattr(settings, "ideogram_heretic", use_heretic)
-    monkeypatch.setattr(settings, "ideogram_magic", True)
+    monkeypatch.setattr(settings, "ideogram_magic", magic_enabled)
     extent = Extent(512, 512)
     style = Style.load(Path(__file__).parents[1] / "ai_diffusion/styles/ideogram-46-dev.json")
     assert style is not None
@@ -179,6 +182,11 @@ def test_magic_after_translation_uses_separate_clip(monkeypatch, editing, use_he
         PerformanceSettings(),
     )
     graph = workflow.create(work, models).root
+    if not magic_enabled:
+        assert work.models is not None and not work.models.ideogram_magic
+        assert not any(node["class_type"] == "Ideogram46MagicPrompt" for node in graph.values())
+        assert not any(node["inputs"].get("lora_name") == magic for node in graph.values())
+        return
     magic_id, magic_node = next(
         (key, node) for key, node in graph.items() if node["class_type"] == "Ideogram46MagicPrompt"
     )

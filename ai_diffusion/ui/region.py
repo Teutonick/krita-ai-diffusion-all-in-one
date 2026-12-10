@@ -7,6 +7,7 @@ from functools import partial
 
 from PyQt5.QtCore import QEvent, QMetaObject, QObject, QPoint, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import (
+    QFont,
     QFontMetrics,
     QGuiApplication,
     QIcon,
@@ -290,14 +291,9 @@ class ActiveRegionWidget(QFrame):
         self._enhance_timer.setInterval(200)
         self._enhance_timer.timeout.connect(self._update_enhance_progress)
 
-        font_size = self.font().pointSize()
         self._language_button = QToolButton(self)
         self._language_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         self._language_button.setText(settings.prompt_translation.upper())
-        self._language_button.setStyleSheet(
-            f"QToolButton {{ font-size: {max(6, font_size - 2)}pt; background: #40808080;"
-            " border: 1px solid #60808080; border-radius: 2px; }"
-        )
         self._language_button.clicked.connect(self._toggle_translation_enabled)
 
         self._magic_button = QToolButton(self)
@@ -309,6 +305,23 @@ class ActiveRegionWidget(QFrame):
             _("Expand the Ideogram prompt locally after translation. Adds time to generation.")
         )
         self._magic_button.toggled.connect(self._toggle_magic)
+        prompt_button_style = (
+            "QToolButton { background: #40808080; border: 1px solid #60808080;"
+            " border-radius: 2px; }"
+            " QToolButton:checked { background: palette(highlight);"
+            " color: palette(highlighted-text); border-color: palette(highlight); }"
+        )
+        button_font = QFont(self.font())
+        button_font.setPointSize(max(6, button_font.pointSize() - 2))
+        metrics = QFontMetrics(button_font)
+        button_width = max(
+            metrics.horizontalAdvance(text)
+            for text in (self._magic_button.text(), self._language_button.text(), "EN")
+        )
+        for button in (self._language_button, self._magic_button):
+            button.setStyleSheet(prompt_button_style)
+            button.setFont(button_font)
+            button.setFixedSize(button_width + 14, metrics.height() + 6)
 
         font_height = QFontMetrics(self.font()).height()
         self._negative_warning = QLabel(self)
