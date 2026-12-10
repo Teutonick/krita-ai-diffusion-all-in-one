@@ -5,9 +5,15 @@ from fractions import Fraction
 from pathlib import Path
 from time import monotonic
 
-from PyQt5.QtCore import QObject, QProcess, Qt, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices, QPixmap, QResizeEvent
-from PyQt5.QtWidgets import (
+from ..backend.wangp import WanGPClient
+from ..backend.wangp_audio import PreviewAudio
+from ..backend.wangp_movie import MovieClip, ffmpeg_executable
+from ..image import Image
+from ..localization import translate as _
+from ..qt import qt6, qt_module
+from ..qt.core import QObject, QProcess, Qt, QTimer, QUrl, pyqtSignal
+from ..qt.gui import QDesktopServices, QPixmap, QResizeEvent
+from ..qt.widgets import (
     QComboBox,
     QDialog,
     QHBoxLayout,
@@ -19,12 +25,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..backend.wangp import WanGPClient
-from ..backend.wangp_audio import PreviewAudio
-from ..backend.wangp_movie import MovieClip, ffmpeg_executable
-from ..image import Image
-from ..localization import translate as _
 
 
 class MovieProject(QObject):
@@ -517,14 +517,41 @@ class MoviePreview(QWidget):
         self._fallback: FramePlayer | None = None
         self._poster: FramePlayer | None = None
         try:
-            from PyQt5.QtMultimedia import QMediaContent, QMediaPlayer
-            from PyQt5.QtMultimediaWidgets import QVideoWidget
+            media = qt_module("QtMultimedia")
+            surface_type = qt_module("QtMultimediaWidgets").QVideoWidget
         except ImportError:
             self._fallback = FramePlayer(self)
             layout.addWidget(self._fallback)
         else:
-            player = QMediaPlayer(self, QMediaPlayer.Flag.VideoSurface)
-            surface = QVideoWidget(self)
+            if qt6:
+                player = media.QMediaPlayer(self)
+                audio = media.QAudioOutput(player)
+                player.setAudioOutput(audio)
+                state = player.playbackState
+                state_changed = player.playbackStateChanged
+                playing = media.QMediaPlayer.PlaybackState.PlayingState
+                error = player.errorOccurred
+                set_source = player.setSource
+
+                def set_volume(value: int):
+                    audio.setVolume(value / 100)
+
+                set_muted = audio.setMuted
+            else:
+                player = media.QMediaPlayer(self, media.QMediaPlayer.Flag.VideoSurface)
+                state = player.state
+                state_changed = player.stateChanged
+                playing = media.QMediaPlayer.State.PlayingState
+                error = player.error
+                set_volume = player.setVolume
+                set_muted = player.setMuted
+
+                def set_source(url: QUrl):
+                    player.setMedia(
+                        media.QMediaContent(url) if not url.isEmpty() else media.QMediaContent()
+                    )
+
+            surface = surface_type(self)
             surface.setMinimumHeight(210)
             player.setVideoOutput(surface)
             self._stack = QStackedWidget(self)
@@ -545,40 +572,28 @@ class MoviePreview(QWidget):
             volume.setValue(80)
             volume.setMaximumWidth(105)
             volume.setToolTip(_("Volume"))
-            player.setVolume(volume.value())
-            volume.valueChanged.connect(player.setVolume)
-            mute.toggled.connect(player.setMuted)
+            set_volume(volume.value())
+            volume.valueChanged.connect(set_volume)
+            mute.toggled.connect(set_muted)
             mute.toggled.connect(lambda muted: mute.setText(_("Unmute") if muted else _("Mute")))
             controls.addWidget(mute)
             controls.addWidget(volume)
             layout.addLayout(controls)
-            play.clicked.connect(
-                lambda: (
-                    player.pause()
-                    if player.state() == QMediaPlayer.State.PlayingState
-                    else player.play()
-                )
+            play.clicked.connect(lambda: player.pause() if state() == playing else player.play())
+            state_changed.connect(
+                lambda state: play.setText(_("Pause") if state == playing else _("Play"))
             )
-            player.stateChanged.connect(
-                lambda state: play.setText(
-                    _("Pause") if state == QMediaPlayer.State.PlayingState else _("Play")
-                )
-            )
-            player.stateChanged.connect(
-                lambda state: (
-                    self._stack.setCurrentIndex(1)
-                    if state == QMediaPlayer.State.PlayingState
-                    else None
-                )
+            state_changed.connect(
+                lambda state: self._stack.setCurrentIndex(1) if state == playing else None
             )
             player.durationChanged.connect(
                 lambda duration: position.setMaximum(min(duration, 2**31 - 1))
             )
             player.positionChanged.connect(lambda value: position.setValue(min(value, 2**31 - 1)))
             position.sliderMoved.connect(player.setPosition)
-            player.error.connect(lambda _error: self.message.setText(player.errorString()))
+            error.connect(lambda *_: self.message.setText(player.errorString()))
             self._player = player
-            self._media_content = QMediaContent
+            self._set_source = set_source
         self.clips.currentIndexChanged.connect(self._select)
         self.hide()
 
@@ -621,12 +636,7 @@ class MoviePreview(QWidget):
             self._poster.load(self._path)
         if self._player is not None:
             self._player.stop()
-            media = (
-                self._media_content(QUrl.fromLocalFile(str(self._path)))
-                if self._path
-                else self._media_content()
-            )
-            self._player.setMedia(media)
+            self._set_source(QUrl.fromLocalFile(str(self._path)) if self._path else QUrl())
 
     def _open_folder(self):
         if self._path is not None:

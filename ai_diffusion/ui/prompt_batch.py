@@ -5,8 +5,15 @@ import random
 import re
 import time
 
-from PyQt5.QtCore import QSize
-from PyQt5.QtWidgets import (
+from .. import eventloop
+from ..backend import ollama
+from ..backend.network import NetworkError
+from ..backend.ollama import PoolMode
+from ..localization import translate as _
+from ..model.region import Region, RootRegion
+from ..model.root import root
+from ..qt.core import QSize
+from ..qt.widgets import (
     QButtonGroup,
     QCheckBox,
     QDialog,
@@ -23,14 +30,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend import ollama
-from ..backend.network import NetworkError
-from ..backend.ollama import PoolMode
-from ..localization import translate as _
-from ..model.region import Region, RootRegion
-from ..model.root import root
 from ..settings import settings
 from ..text import format_option_group
 from ..util import client_logger as log

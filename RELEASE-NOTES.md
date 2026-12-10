@@ -1,4 +1,15 @@
-# 1.53.0-all-in-one.108 — krita-ai-diffusion-all-in-one
+# 1.53.0-all-in-one.201 — krita-ai-diffusion-all-in-one
+
+- Fixed an error when selecting a generated image in the history on Krita 6.
+
+## 1.53.0-all-in-one.200
+
+- The plugin selects PyQt5 in Krita 5 and PyQt6 in Krita 6.
+- The AI Live Preview docker supports zoom, panning, and following the canvas. Live still starts manually and offers recording and Render Full Quality.
+- History stores the original generation time and protects favorite batches from automatic cleanup.
+- Background tasks retain a reference until completion, and layer updates handle document closure during an active-layer lookup.
+
+## 1.53.0-all-in-one.108
 
 - The video prompt dialog unlocks after WanGP accepts a job, so you can edit the prompt and queue another video while generation is active.
 - WanGP profiles can reference LoRA filenames containing a plus sign, including the Pink Cherry profile.

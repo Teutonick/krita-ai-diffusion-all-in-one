@@ -8,10 +8,10 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 import pytest
-from PyQt5.QtCore import Qt
 
 from ai_diffusion import vnccs_pose
 from ai_diffusion.image import Extent, Image
+from ai_diffusion.qt.core import Qt
 from ai_diffusion.vnccs_pose import VnccsSession, load_vnccs_state, render_vnccs_pose
 
 from .conftest import qtapp

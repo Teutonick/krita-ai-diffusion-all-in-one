@@ -6,9 +6,9 @@ Methods return simple default values unless a test needs to configure specific b
 
 from __future__ import annotations
 
-from PyQt5.QtCore import QByteArray, QObject, QRect, QUuid, pyqtSignal
-from PyQt5.QtGui import QIcon
-from PyQt5.QtWidgets import QDockWidget
+from ai_diffusion.qt.core import QByteArray, QObject, QRect, QUuid, pyqtSignal
+from ai_diffusion.qt.gui import QIcon
+from ai_diffusion.qt.widgets import QDockWidget
 
 IS_MOCK = True
 
@@ -138,6 +138,7 @@ class DockWidgetFactoryBase:
     DockRight = 1
     DockTop = 2
     DockBottom = 3
+    DockMinimized = 4
 
 
 class DockWidgetFactory(DockWidgetFactoryBase):
@@ -351,7 +352,7 @@ class Node(QObject):
         return QByteArray(bytes(w * h * 4))
 
     def thumbnail(self, w: int, h: int):
-        from PyQt5.QtGui import QImage
+        from ai_diffusion.qt.gui import QImage
 
         return QImage(w, h, QImage.Format.Format_ARGB32)
 

@@ -3,9 +3,9 @@ from copy import copy
 from enum import Enum
 from typing import Any, Generic, NamedTuple, TypeVar
 
-from PyQt5 import sip
-from PyQt5.QtCore import QMetaObject, QObject, QUuid, pyqtBoundSignal
-from PyQt5.QtWidgets import QComboBox
+from ..qt import sip
+from ..qt.core import QMetaObject, QObject, QUuid, pyqtBoundSignal
+from ..qt.widgets import QComboBox
 
 T = TypeVar("T")
 

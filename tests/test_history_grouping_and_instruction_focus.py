@@ -3,14 +3,14 @@ from unittest.mock import Mock
 
 import pytest
 from krita import Krita
-from PyQt5.QtCore import QEvent, Qt
-from PyQt5.QtGui import QKeyEvent, QTextCursor
-from PyQt5.QtWidgets import QApplication, QWidget
 
 from ai_diffusion.document import KritaDocument
 from ai_diffusion.files import FileCollection, FileLibrary
 from ai_diffusion.image import Bounds
 from ai_diffusion.model.jobs import JobParams
+from ai_diffusion.qt.core import QEvent, QRect, QSize, Qt
+from ai_diffusion.qt.gui import QKeyEvent, QTextCursor
+from ai_diffusion.qt.widgets import QApplication, QPushButton, QWidget
 from ai_diffusion.ui.generation import GenerationWidget, HistoryWidget
 from ai_diffusion.ui.region import InstructionDialog
 from ai_diffusion.ui.widget import TextPromptWidget
@@ -48,6 +48,26 @@ def test_history_groups_matching_runs_and_wildcard_batch():
     assert not HistoryWidget._same_batch(first, different)
     assert HistoryWidget._same_batch(first, wildcard)
     assert HistoryWidget._same_batch(first, replace(same, batch_id=""))
+
+
+def test_history_apply_button_measures_text_on_selection():
+    if not isinstance(QApplication.instance(), QApplication):
+        pytest.skip("Requires QApplication")
+    widget = Mock()
+    widget.selectedItems.return_value = [object()]
+    widget.visualItemRect.return_value = QRect(0, 0, 256, 96)
+    widget.iconSize.return_value = QSize(96, 96)
+    widget._apply_button = QPushButton()
+    widget._context_button = QPushButton()
+
+    HistoryWidget.update_apply_button(widget)
+
+    assert widget._apply_button.text()
+    widget.visualItemRect.return_value = QRect(0, 0, 32, 96)
+    HistoryWidget.update_apply_button(widget)
+    assert not widget._apply_button.text()
+    widget._apply_button.close()
+    widget._context_button.close()
 
 
 def test_instruction_dialog_focuses_input():

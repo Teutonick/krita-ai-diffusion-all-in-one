@@ -2,9 +2,15 @@ from __future__ import annotations
 
 from typing import cast
 
-from PyQt5.QtCore import QEvent, QMetaObject, QObject, Qt, QTimer, QUuid
-from PyQt5.QtGui import QMouseEvent, QStandardItemModel
-from PyQt5.QtWidgets import (
+from ..backend.client import is_style_supported, resolve_arch
+from ..backend.resources import Arch
+from ..localization import translate as _
+from ..model.model import DocumentModel
+from ..model.properties import Binding
+from ..model.root import root
+from ..qt.core import QEvent, QMetaObject, QObject, Qt, QTimer, QUuid
+from ..qt.gui import QMouseEvent, QStandardItemModel
+from ..qt.widgets import (
     QApplication,
     QComboBox,
     QHBoxLayout,
@@ -14,13 +20,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..backend.client import is_style_supported, resolve_arch
-from ..backend.resources import Arch
-from ..localization import translate as _
-from ..model.model import DocumentModel
-from ..model.properties import Binding
-from ..model.root import root
 from ..style import Styles
 from ..util import ensure
 from . import theme
@@ -162,7 +161,8 @@ class EditControls(QWidget):
     def _use_active_layer(self):
         if self._model is not None:
             try:
-                self._model.edit_layer(self._model.layers.active)
+                if layer := self._model.layers.get_active():
+                    self._model.edit_layer(layer)
             except Exception as e:
                 self._model.report_error(str(e))
 
@@ -199,8 +199,8 @@ class LayerPromptActions(QObject):
             self._pending = False
             model = root.model_for_active_document()
             if model is not None and not watched.property("aiDiffusionLayerActions"):
-                layer = model.layers.active
-                if layer.type.is_image:
+                layer = model.layers.get_active()
+                if layer is not None and layer.type.is_image:
                     layer_id = layer.id_string
                     watched.setProperty("aiDiffusionLayerActions", True)
                     watched.addSeparator()

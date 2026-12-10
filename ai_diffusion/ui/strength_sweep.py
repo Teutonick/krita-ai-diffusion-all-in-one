@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from PyQt5.QtWidgets import (
+from ..localization import translate as _
+from ..model.model import DocumentModel
+from ..qt.widgets import (
     QCheckBox,
     QDialog,
     QFormLayout,
@@ -11,9 +13,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..localization import translate as _
-from ..model.model import DocumentModel
 from . import theme
 
 

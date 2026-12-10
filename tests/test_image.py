@@ -4,11 +4,11 @@ import zlib
 import numpy as np
 import pytest
 from PIL import Image as PILImage
-from PyQt5.QtCore import QByteArray, Qt
-from PyQt5.QtGui import QImage, qRgba
 
 from ai_diffusion.backend.api import WorkflowKind
 from ai_diffusion.image import Bounds, Extent, Image, ImageCollection, ImageFileFormat, Mask
+from ai_diffusion.qt.core import QByteArray, Qt
+from ai_diffusion.qt.gui import QImage, qRgba
 from ai_diffusion.text import create_ai_generated_xmp
 
 from .config import image_dir, reference_dir, result_dir
@@ -29,7 +29,7 @@ def test_extent_scale_pixel_count():
 
 
 def create_test_image(w, h):
-    img = QImage(w, h, QImage.Format_ARGB32)
+    img = QImage(w, h, QImage.Format.Format_ARGB32)
     for y in range(h):
         for x in range(w):
             img.setPixel(x, y, qRgba(x, y, 0, 255))
@@ -43,7 +43,7 @@ def test_image_rgba():
 
 
 def test_image_mask():
-    qimg = QImage(2, 5, QImage.Format_Grayscale8)
+    qimg = QImage(2, 5, QImage.Format.Format_Grayscale8)
     qimg.fill(123)
     img = Image(qimg)
     assert img.extent == Extent(2, 5)
@@ -59,7 +59,7 @@ def test_base64():
 
 
 def test_image_make_opaque():
-    img = Image(QImage(2, 2, QImage.Format_ARGB32))
+    img = Image(QImage(2, 2, QImage.Format.Format_ARGB32))
     img.set_pixel(0, 0, (0, 0, 0, 0))
     img.set_pixel(1, 0, (0, 0, 0, 155))
     img.set_pixel(0, 1, (42, 42, 42, 255))
@@ -141,8 +141,8 @@ def test_image_from_packed_bytes():
 def test_image_compress_speed():
     from timeit import default_timer
 
-    from PyQt5.QtCore import QBuffer, QByteArray, QFile, QIODevice
-    from PyQt5.QtGui import QImageWriter
+    from ai_diffusion.qt.core import QBuffer, QByteArray, QFile, QIODevice
+    from ai_diffusion.qt.gui import QImageWriter
 
     img = Image.load("tests/images/beach_1536x1024.webp")
 

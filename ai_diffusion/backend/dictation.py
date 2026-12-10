@@ -12,11 +12,10 @@ import zipfile
 from ctypes import wintypes as w
 from pathlib import Path
 
-from PyQt5.QtCore import QObject, QProcess, QTimer, QUrl, pyqtSignal
-from PyQt5.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
-
 from .. import eventloop, media_storage
 from ..localization import translate as _
+from ..qt.core import QObject, QProcess, QTimer, QUrl, pyqtSignal
+from ..qt.network import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from ..settings import settings
 from ..util import client_logger as log
 from ..util import user_data_dir

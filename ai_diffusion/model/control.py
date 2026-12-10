@@ -2,10 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, NamedTuple
-
-from PyQt5.QtCore import QObject, Qt, QUuid, pyqtSignal
-from PyQt5.QtGui import QColor
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from .. import util
 from ..backend import resources
@@ -14,11 +11,16 @@ from ..backend.resources import Arch, ControlMode, ResourceKind, resource_id
 from ..image import BlendMode, Bounds, Extent, Image
 from ..layer import Layer, LayerType
 from ..localization import translate as _
+from ..qt.core import QObject, Qt, QUuid, pyqtSignal
+from ..qt.gui import QColor
 from ..text import sanitize_reference_name
 from ..util import PluginError
 from ..util import client_logger as log
-from . import jobs, model
+from . import jobs
 from .properties import ObservableProperties, Property
+
+if TYPE_CHECKING:
+    from . import model
 
 
 class ControlLayer(QObject, ObservableProperties):
@@ -296,7 +298,9 @@ class ControlLayerList(QObject):
         self._model.layers.removed.connect(self._remove_layer)
 
     def add(self):
-        layer = self._model.layers.active
+        layer = self._model.layers.get_active()
+        if layer is None:
+            return
         if layer.type.is_filter and layer.parent_layer and not layer.parent_layer.is_root:
             layer = layer.parent_layer
         if not layer.type.is_image:

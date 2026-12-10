@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from krita import Krita
-from PyQt5.QtCore import QFile, Qt, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices, QKeySequence
-from PyQt5.QtWidgets import (
+
+from ..localization import translate as _
+from ..model.root import root
+from ..qt.core import QFile, Qt, QUrl, pyqtSignal
+from ..qt.gui import QDesktopServices, QKeySequence
+from ..qt.widgets import (
     QComboBox,
     QDialog,
     QHBoxLayout,
@@ -23,9 +26,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..localization import translate as _
-from ..model.root import root
 from ..settings import settings
 from ..text import format_option_group
 from ..util import ensure
@@ -317,7 +317,9 @@ class WildcardBrowser(QWidget):
             self,
             _("Unsaved Changes"),
             _("Discard unsaved changes to") + f" __{self._current_name}__?",
-            QMessageBox.Discard | QMessageBox.Cancel,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
+            ),
             QMessageBox.StandardButton.Cancel,
         )
         return result == QMessageBox.StandardButton.Discard
@@ -408,7 +410,9 @@ class WildcardBrowser(QWidget):
             self,
             _("Delete Wildcard"),
             _("Move") + f" __{name}__ ({count} " + _("lines") + ") " + _("to the trash?"),
-            QMessageBox.Yes | QMessageBox.Cancel,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+            ),
             QMessageBox.StandardButton.Cancel,
         )
         if answer != QMessageBox.StandardButton.Yes:

@@ -5,9 +5,15 @@ import html
 import random
 from datetime import datetime, timezone
 
-from PyQt5.QtCore import QSize, Qt, QTimer, QUrl
-from PyQt5.QtGui import QDesktopServices, QGuiApplication, QIcon, QPixmap
-from PyQt5.QtWidgets import (
+from .. import eventloop
+from ..backend import animadex
+from ..backend.animadex import Entry, Facet, SearchResult
+from ..backend.animadex_catalog import Catalog, ImportFailed, offline_facets, wildcard_lines
+from ..localization import translate as _
+from ..model.root import root
+from ..qt.core import QSize, Qt, QTimer, QUrl
+from ..qt.gui import QDesktopServices, QGuiApplication, QIcon, QPixmap
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -26,13 +32,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend import animadex
-from ..backend.animadex import Entry, Facet, SearchResult
-from ..backend.animadex_catalog import Catalog, ImportFailed, offline_facets, wildcard_lines
-from ..localization import translate as _
-from ..model.root import root
 from ..settings import settings
 from ..text import format_option_group
 from ..util import client_logger as log

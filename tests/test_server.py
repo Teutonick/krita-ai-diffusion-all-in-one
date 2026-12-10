@@ -7,7 +7,6 @@ from zipfile import is_zipfile
 
 import pytest
 from aiohttp import web
-from PyQt5.QtNetwork import QNetworkAccessManager, QSslSocket
 
 from ai_diffusion.backend import network, resources, server
 from ai_diffusion.backend.resources import VerificationState
@@ -19,6 +18,7 @@ from ai_diffusion.backend.server import (
     model_dirs,
 )
 from ai_diffusion.platform_tools import get_cuda_devices
+from ai_diffusion.qt.network import QNetworkAccessManager, QSslSocket
 from ai_diffusion.style import Arch
 
 from .config import server_dir

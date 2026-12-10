@@ -4,9 +4,6 @@ import asyncio
 from collections.abc import Iterable
 from enum import Enum
 
-from PyQt5.QtCore import QObject, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices
-
 from .. import eventloop, media_storage, util
 from ..backend.client import (
     Client,
@@ -21,6 +18,8 @@ from ..backend.comfy_client import ComfyClient
 from ..backend.lora_manager import start_lora_preload
 from ..backend.network import NetworkError
 from ..localization import translate as _
+from ..qt.core import QObject, QUrl, pyqtSignal
+from ..qt.gui import QDesktopServices
 from ..settings import PerformancePreset, ServerMode, Settings, settings
 from .properties import ObservableProperties, Property
 

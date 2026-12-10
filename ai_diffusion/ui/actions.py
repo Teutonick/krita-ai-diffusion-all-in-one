@@ -1,9 +1,9 @@
 from krita import Krita
-from PyQt5.QtWidgets import QInputDialog
 
 from ..localization import translate as _
 from ..model.model import Workspace
 from ..model.root import root
+from ..qt.widgets import QInputDialog
 
 _last_select_prompt = "sky"
 

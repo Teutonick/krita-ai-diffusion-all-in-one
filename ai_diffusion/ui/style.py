@@ -4,9 +4,16 @@ from pathlib import Path
 from typing import cast
 
 from krita import Krita
-from PyQt5.QtCore import Qt, QUrl, pyqtSignal
-from PyQt5.QtGui import QColor, QDesktopServices, QPalette
-from PyQt5.QtWidgets import (
+
+from ..backend.client import filter_supported_styles, resolve_arch
+from ..backend.resources import Arch, ResourceId, ResourceKind, search_paths
+from ..backend.server import Server
+from ..files import File, FileFilter, FileFormat, FileSource
+from ..localization import translate as _
+from ..model.root import root
+from ..qt.core import Qt, QUrl, pyqtSignal
+from ..qt.gui import QColor, QDesktopServices, QPalette
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QCompleter,
@@ -22,13 +29,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..backend.client import filter_supported_styles, resolve_arch
-from ..backend.resources import Arch, ResourceId, ResourceKind, search_paths
-from ..backend.server import Server
-from ..files import File, FileFilter, FileFormat, FileSource
-from ..localization import translate as _
-from ..model.root import root
 from ..settings import ServerMode, Setting, settings
 from ..style import SamplerPresets, Style, Styles, StyleSettings, detect_base_model_family
 from . import theme
@@ -69,7 +69,7 @@ class LoraItem(QWidget):
         small_font.setPointSize(small_font.pointSize() - 1)
 
         grey_text = self.palette()
-        grey_text.setColor(QPalette.ColorRole.Foreground, QColor(theme.grey))
+        grey_text.setColor(QPalette.ColorRole.WindowText, QColor(theme.grey))
 
         self._advanced_button = ExpanderButton(parent=self)
         self._advanced_button.toggled.connect(self._expand)
@@ -643,7 +643,7 @@ class StylePresets(SettingsTab):
         frame_layout.addLayout(builtin_layout)
 
         frame = QFrame(self)
-        frame.setFrameStyle(QFrame.StyledPanel)
+        frame.setFrameStyle(QFrame.Shape.StyledPanel)
         frame.setLineWidth(1)
         frame.setLayout(frame_layout)
         self._layout.addWidget(frame)

@@ -2,7 +2,6 @@ from pathlib import Path
 from unittest.mock import ANY, AsyncMock
 
 import pytest
-from PyQt5.QtNetwork import QNetworkAccessManager
 
 from ai_diffusion.backend import resources, server
 from ai_diffusion.backend.api import CheckpointInput, ConditioningInput, LoraInput
@@ -15,6 +14,7 @@ from ai_diffusion.backend.workflow import (
     ImageOutput,
     apply_krea2_edit_patch,
 )
+from ai_diffusion.qt.network import QNetworkAccessManager
 from ai_diffusion.settings import settings
 from ai_diffusion.vnccs_pose import vnccs_component
 

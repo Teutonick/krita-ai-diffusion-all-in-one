@@ -2,9 +2,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt5.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QIcon, QKeyEvent, QPainter, QPixmap
-from PyQt5.QtWidgets import (
+from .. import eventloop
+from ..backend import workflow
+from ..backend.client import filter_supported_styles, resolve_arch
+from ..backend.lora_manager import LoraInfo, fetch_checkpoints_pages, fetch_model_preview_bytes
+from ..localization import translate as _
+from ..model.connection import ConnectionState
+from ..model.root import root
+from ..qt.core import QEvent, QObject, QRect, QSize, Qt, QTimer, pyqtSignal
+from ..qt.gui import QIcon, QKeyEvent, QPainter, QPixmap
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -23,14 +30,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend import workflow
-from ..backend.client import filter_supported_styles, resolve_arch
-from ..backend.lora_manager import LoraInfo, fetch_checkpoints_pages, fetch_model_preview_bytes
-from ..localization import translate as _
-from ..model.connection import ConnectionState
-from ..model.root import root
 from ..settings import settings
 from ..style import Style, Styles, sort_recent_styles
 from ..util import ensure
@@ -658,7 +657,9 @@ class StyleBrowser(QWidget):
             _("Delete the style '{name}'? This removes its file and cannot be undone.").format(
                 name=style.name
             ),
-            QMessageBox.Yes | QMessageBox.Cancel,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+            ),
         )
         if confirm == QMessageBox.StandardButton.Yes:
             Styles.list().delete(style)  # _reload runs via the changed signal

@@ -1,8 +1,12 @@
 from __future__ import annotations
 
-from PyQt5.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QIcon, QPixmap
-from PyQt5.QtWidgets import (
+from .. import eventloop
+from ..backend.lora_manager import RecipeInfo, fetch_preview_bytes, fetch_recipes
+from ..localization import translate as _
+from ..model.root import root
+from ..qt.core import QSize, Qt, QTimer, pyqtSignal
+from ..qt.gui import QIcon, QPixmap
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -18,11 +22,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend.lora_manager import RecipeInfo, fetch_preview_bytes, fetch_recipes
-from ..localization import translate as _
-from ..model.root import root
 from ..settings import settings
 from ..util import ensure
 from . import theme

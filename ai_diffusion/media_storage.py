@@ -10,9 +10,8 @@ import time
 import uuid
 from pathlib import Path
 
-from PyQt5.QtCore import QLockFile
-
 from . import util
+from .qt.core import QLockFile
 
 
 class MediaSession:
@@ -198,9 +197,8 @@ _external_accepted: set[str] = set()
 def require_external_acceptance(url: str):
     if url in _external_accepted:
         return
-    from PyQt5.QtWidgets import QApplication, QMessageBox
-
     from .localization import translate as _
+    from .qt.widgets import QApplication, QMessageBox
 
     allowed = (
         isinstance(QApplication.instance(), QApplication)
@@ -211,10 +209,12 @@ def require_external_acceptance(url: str):
                 "This server is not managed by the plugin. It may retain uploaded/generated media outside temporary storage. Allow sending media to this server for this session?"
             )
             + f"\n{url}",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            ),
+            QMessageBox.StandardButton.No,
         )
-        == QMessageBox.Yes
+        == QMessageBox.StandardButton.Yes
     )
     if not allowed:
         raise util.PluginError(_("External media storage was not approved."))
@@ -225,9 +225,8 @@ _workflow_accepted: set[str] = set()
 
 
 def require_workflow_acceptance(graph: dict):
-    from PyQt5.QtWidgets import QApplication, QMessageBox
-
     from .localization import translate as _
+    from .qt.widgets import QApplication, QMessageBox
 
     key = hashlib.sha256(json.dumps(graph, sort_keys=True).encode()).hexdigest()
     if key in _workflow_accepted:
@@ -240,10 +239,12 @@ def require_workflow_acceptance(graph: dict):
             _(
                 "Custom nodes can write files outside temporary storage. Allow this workflow to save media files for this session?"
             ),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            ),
+            QMessageBox.StandardButton.No,
         )
-        == QMessageBox.Yes
+        == QMessageBox.StandardButton.Yes
     )
     if not allowed:
         raise util.PluginError(_("Custom workflow media storage was not approved."))

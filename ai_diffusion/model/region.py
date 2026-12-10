@@ -2,14 +2,13 @@ from __future__ import annotations
 
 from enum import Enum
 
-from PyQt5.QtCore import QMetaObject, QObject, QUuid, pyqtSignal
-
 from .. import eventloop
 from ..backend import workflow
 from ..backend.api import ConditioningInput, RegionInput
 from ..backend.client import Client
 from ..document import Layer, LayerType
 from ..image import Bounds, Extent, Image
+from ..qt.core import QMetaObject, QObject, QUuid, pyqtSignal
 from ..settings import settings
 from ..style import Style
 from . import model
@@ -102,16 +101,19 @@ class Region(QObject, ObservableProperties):
         return self.root.find_linked(target) is self
 
     def link_active(self):
-        self.link(self._parent.layers.active)
+        if layer := self._parent.layers.get_active():
+            self.link(layer)
 
     def unlink_active(self):
-        self.unlink(self._parent.layers.active)
+        if layer := self._parent.layers.get_active():
+            self.unlink(layer)
 
     def toggle_active_link(self):
-        if self.is_active_linked:
-            self.unlink_active()
-        else:
-            self.link_active()
+        if layer := self._parent.layers.get_active():
+            if self.is_linked(layer):
+                self.unlink(layer)
+            else:
+                self.link(layer)
 
     @property
     def has_links(self):
@@ -253,7 +255,10 @@ class RootRegion(QObject, ObservableProperties):
         and that will be linked instead.
         """
         layers = self._model.layers
-        target = Region.link_target(layers.active)
+        active = layers.get_active()
+        if active is None:
+            return
+        target = Region.link_target(active)
         can_link = target.type in [LayerType.paint, LayerType.group] and not self.is_linked(target)
         if can_link:
             layer = target

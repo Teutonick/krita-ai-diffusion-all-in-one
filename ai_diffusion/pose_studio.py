@@ -5,10 +5,9 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from math import cos, isfinite, pi, sin
 
-from PyQt5.QtCore import QPointF, QRectF, Qt
-from PyQt5.QtGui import QColor, QImage, QPainter, QPolygonF, QQuaternion, QVector3D
-
 from .image import Extent, Image
+from .qt.core import QPointF, QRectF, Qt
+from .qt.gui import QColor, QImage, QPainter, QPolygonF, QQuaternion, QVector3D
 
 # Parent, rest position, and radius for each joint. Coordinates are in body units.
 rig = (

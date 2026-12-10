@@ -6,10 +6,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import ClassVar, NamedTuple
 
-from PyQt5.QtCore import QObject, QRect, Qt
-from PyQt5.QtGui import QColor, QFont, QPainter
-from PyQt5.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QWidget
-
 from ..backend.client import ClientModels, resolve_arch
 from ..backend.lora_manager import arch_for_base_model, load_cached_loras
 from ..backend.resources import Arch
@@ -18,6 +14,9 @@ from ..localization import translate as _
 from ..model.jobs import Job, JobKind, JobState
 from ..model.model import DocumentModel, _short_model_name
 from ..model.root import root
+from ..qt.core import QObject, QRect, Qt
+from ..qt.gui import QColor, QFont, QPainter
+from ..qt.widgets import QCheckBox, QHBoxLayout, QMessageBox, QWidget
 from ..style import Style
 from ..text import pattern_lora
 from ..util import trim_text
@@ -213,7 +212,9 @@ def _confirm_dropped(entries: list[_Entry], check: LoraArchCheck, parent: QWidge
         + "\n".join(lines)
         + "\n\n"
         + _("Continue?"),
-        QMessageBox.Yes | QMessageBox.Cancel,
+        QMessageBox.StandardButton(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+        ),
     )
     return answer == QMessageBox.StandardButton.Yes
 

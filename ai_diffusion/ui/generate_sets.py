@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PyQt5.QtWidgets import (
+from ..localization import translate as _
+from ..qt.widgets import (
     QComboBox,
     QHBoxLayout,
     QInputDialog,
@@ -11,8 +12,6 @@ from PyQt5.QtWidgets import (
     QPushButton,
     QWidget,
 )
-
-from ..localization import translate as _
 from ..settings import settings
 
 _PLACEHOLDER = " "  # combo entry that is a prompt, not a set
@@ -118,7 +117,9 @@ class GenerateSetBar(QWidget):
                 self,
                 _("Save Set"),
                 _("A set named '{name}' already exists. Replace it?").format(name=name),
-                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.StandardButton(
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+                ),
             )
             if confirm != QMessageBox.StandardButton.Yes:
                 return
@@ -133,7 +134,9 @@ class GenerateSetBar(QWidget):
             self,
             _("Delete Set"),
             _("Delete the set '{name}'?").format(name=name),
-            QMessageBox.Yes | QMessageBox.Cancel,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+            ),
         )
         if confirm != QMessageBox.StandardButton.Yes:
             return

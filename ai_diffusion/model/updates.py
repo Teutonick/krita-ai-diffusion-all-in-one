@@ -8,11 +8,10 @@ from tempfile import TemporaryDirectory
 from typing import NamedTuple
 from zipfile import ZipFile as ZipArchive
 
-from PyQt5.QtCore import QObject, pyqtSignal
-
 from .. import __version__, eventloop
 from ..backend.network import RequestManager
 from ..platform_tools import ZipFile
+from ..qt.core import QObject, pyqtSignal
 from ..util import client_logger as log
 from .properties import ObservableProperties, Property
 

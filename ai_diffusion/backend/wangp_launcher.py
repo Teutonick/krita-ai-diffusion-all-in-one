@@ -5,10 +5,9 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from PyQt5.QtNetwork import QNetworkReply
-
 from ..localization import translate as _
 from ..platform_tools import create_process, is_windows
+from ..qt.network import QNetworkReply
 from .network import NetworkError
 from .wangp import WanGPClient
 

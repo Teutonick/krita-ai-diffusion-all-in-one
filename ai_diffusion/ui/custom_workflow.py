@@ -5,9 +5,23 @@ from pathlib import Path
 from typing import Any
 
 from krita import Krita
-from PyQt5.QtCore import QMetaObject, QPoint, QSize, Qt, QUrl, QUuid, pyqtSignal
-from PyQt5.QtGui import QDesktopServices, QFontMetrics, QIcon, QPalette
-from PyQt5.QtWidgets import (
+
+from ..backend.client import TextOutput
+from ..localization import translate as _
+from ..model.custom_workflow import (
+    CustomGenerationMode,
+    CustomParam,
+    ParamKind,
+    SortedWorkflows,
+    WorkflowSource,
+)
+from ..model.jobs import JobKind
+from ..model.model import DocumentModel
+from ..model.properties import Bind, Binding, bind, bind_combo
+from ..model.root import root
+from ..qt.core import QMetaObject, QPoint, QSize, Qt, QUrl, QUuid, pyqtSignal
+from ..qt.gui import QDesktopServices, QFontMetrics, QIcon, QPalette
+from ..qt.widgets import (
     QAction,
     QComboBox,
     QDoubleSpinBox,
@@ -28,21 +42,8 @@ from PyQt5.QtWidgets import (
     QToolButton,
     QVBoxLayout,
     QWidget,
+    combo_minimum_contents,
 )
-
-from ..backend.client import TextOutput
-from ..localization import translate as _
-from ..model.custom_workflow import (
-    CustomGenerationMode,
-    CustomParam,
-    ParamKind,
-    SortedWorkflows,
-    WorkflowSource,
-)
-from ..model.jobs import JobKind
-from ..model.model import DocumentModel
-from ..model.properties import Bind, Binding, bind, bind_combo
-from ..model.root import root
 from ..settings import settings
 from ..style import Styles
 from ..util import base_type_match, clamp, ensure
@@ -67,7 +68,7 @@ class LayerSelect(QComboBox):
 
         self.setContentsMargins(0, 0, 0, 0)
         self.setMinimumContentsLength(20)
-        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLength)
+        self.setSizeAdjustPolicy(combo_minimum_contents)
         self.currentIndexChanged.connect(lambda _: self.value_changed.emit())
 
         self._update()
@@ -260,7 +261,9 @@ class BoolParamWidget(QWidget):
 
         fm = QFontMetrics(self.font())
         self._label = QLabel(self)
-        self._label.setMinimumWidth(max(fm.width(self._true_text), fm.width(self._false_text)) + 4)
+        self._label.setMinimumWidth(
+            max(fm.horizontalAdvance(self._true_text), fm.horizontalAdvance(self._false_text)) + 4
+        )
         self._widget = SwitchWidget(parent)
         self._widget.toggled.connect(self._notify)
         layout.addWidget(self._widget)
@@ -364,7 +367,7 @@ class ChoiceParamWidget(QComboBox):
         super().__init__(parent)
         self.param = param
         self.setMinimumContentsLength(20)
-        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLength)
+        self.setSizeAdjustPolicy(combo_minimum_contents)
 
         if param.choices:
             self.addItems(param.choices)
@@ -911,7 +914,7 @@ class CustomWorkflowWidget(QWidget):
         width = self._generate_button.width() + self._mode_button.width()
         pos = QPoint(0, self._generate_button.height())
         self._generate_menu.setFixedWidth(width)
-        self._generate_menu.exec_(self._generate_button.mapToGlobal(pos))
+        self._generate_menu.exec(self._generate_button.mapToGlobal(pos))
 
     def _update_ui(self):
         is_live_mode = self.model.custom.mode is CustomGenerationMode.live
@@ -1020,7 +1023,9 @@ class CustomWorkflowWidget(QWidget):
             self,
             _("Delete Workflow"),
             _("Are you sure you want to delete the current workflow?") + f"\n{filepath}",
-            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            ),
             QMessageBox.StandardButton.No,
         )
         if q == QMessageBox.StandardButton.Yes:
@@ -1071,7 +1076,9 @@ class CustomWorkflowWidget(QWidget):
                     name=name
                 )
                 + details,
-                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.StandardButton(
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                ),
                 QMessageBox.StandardButton.No,
             )
             if q == QMessageBox.StandardButton.Yes:

@@ -3,6 +3,7 @@ document annotations and the plugin's settings.json file."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ from ai_diffusion.model.custom_workflow import WorkflowCollection
 from ai_diffusion.model.jobs import Job, JobKind, JobParams, JobState
 from ai_diffusion.model.model import DocumentModel, InpaintContext, QueueMode
 from ai_diffusion.persistence import ModelSync, RecentlyUsedSync
-from ai_diffusion.settings import Settings
+from ai_diffusion.settings import Settings, settings
 from ai_diffusion.style import Style
 
 from .conftest import qtapp
@@ -190,6 +191,7 @@ async def test_history(workflows_dir: Path):
     bounds = Bounds(0, 0, 512, 512)
     params = JobParams(bounds=bounds, name="history test", seed=99)
     job1 = model1.jobs.add_job(Job("history-job-1", JobKind.diffusion, params))
+    job1.timestamp = datetime(2026, 10, 12, 9, 8, 7, tzinfo=timezone.utc)
 
     img_a = Image.create(Extent(512, 512), fill=0xFFFF0000)  # red
     img_b = Image.create(Extent(512, 512), fill=0xFF0000FF)  # blue
@@ -225,6 +227,7 @@ async def test_history(workflows_dir: Path):
     assert restored_job.state is JobState.finished
     assert restored_job.params.name == "history test"
     assert restored_job.params.seed == 99
+    assert restored_job.timestamp == job1.timestamp
     assert len(restored_job.results) == 2
 
     # Check image content is intact
@@ -235,3 +238,30 @@ async def test_history(workflows_dir: Path):
     # Pixel values should be close to the originals (allow for WebP compression rounding)
     assert Image.compare(restored_a, img_a) < 0.02
     assert Image.compare(restored_b, img_b) < 0.02
+
+
+@pytest.mark.parametrize("limit", ["history_size", "history_storage"])
+@qtapp
+async def test_history_prune_preserves_favorite_batches(workflows_dir, monkeypatch, limit):
+    doc = Krita.instance().openDocument("test")
+    model = _make_model(doc, workflows_dir)
+    sync = ModelSync(model)
+    monkeypatch.setattr(settings, limit, 0)
+    params = JobParams(Bounds(0, 0, 32, 32), "history test")
+
+    for job_id in ("favorite", "ordinary", "latest"):
+        job = model.jobs.add_job(Job(job_id, JobKind.diffusion, params))
+        images = ImageCollection([Image.create(Extent(32, 32)), Image.create(Extent(32, 32))])
+        model.jobs.set_results(job, images)
+        if job_id == "favorite":
+            model.jobs.toggle_favorite(job_id, 1)
+        model.jobs.notify_finished(job)
+        if sync._image_task is not None:
+            await sync._image_task
+
+    if limit == "history_size":
+        assert model.jobs.find("ordinary") is None
+    assert [item.id for item in sync._history] == ["favorite", "latest"]
+    favorite = model.jobs.find("favorite")
+    assert favorite is not None
+    assert len(favorite.results) == 2

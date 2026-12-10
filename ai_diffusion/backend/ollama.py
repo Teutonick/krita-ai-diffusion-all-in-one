@@ -8,9 +8,8 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from PyQt5.QtCore import QByteArray, QUrl
-from PyQt5.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
-
+from ..qt.core import QByteArray, QUrl
+from ..qt.network import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from ..settings import settings
 from ..util import client_logger as log
 from ..util import plugin_dir, user_data_dir

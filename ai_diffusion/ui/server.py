@@ -5,9 +5,20 @@ from enum import Enum
 from pathlib import Path
 
 from krita import Krita
-from PyQt5.QtCore import Qt, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices
-from PyQt5.QtWidgets import (
+
+from .. import eventloop, util
+from ..backend import model_licenses, pov, resources, server
+from ..backend.comfy_client import ComfyClient
+from ..backend.network import DownloadProgress
+from ..backend.resources import CustomNode, ModelResource
+from ..backend.server import Server, ServerBackend, ServerState
+from ..localization import translate as _
+from ..model.connection import ConnectionState
+from ..model.root import root
+from ..platform_tools import get_cuda_devices, is_macos, is_windows
+from ..qt.core import Qt, QUrl, pyqtSignal
+from ..qt.gui import QDesktopServices
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QFileDialog,
@@ -26,17 +37,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop, util
-from ..backend import model_licenses, pov, resources, server
-from ..backend.comfy_client import ComfyClient
-from ..backend.network import DownloadProgress
-from ..backend.resources import CustomNode, ModelResource
-from ..backend.server import Server, ServerBackend, ServerState
-from ..localization import translate as _
-from ..model.connection import ConnectionState
-from ..model.root import root
-from ..platform_tools import get_cuda_devices, is_macos, is_windows
 from ..settings import Settings, settings
 from ..style import Arch
 from ..util import ensure
@@ -489,14 +489,16 @@ class ComponentsTab(QWidget):
                 '<a href="https://github.com/facebookresearch/dinov3/blob/6876159a11b4df116f30f667f8c9888617df0751/LICENSE.md">DINOv3 License</a>'
             )
             dialog = QMessageBox(
-                QMessageBox.Question,
+                QMessageBox.Icon.Question,
                 _("Make POVs"),
                 f"<p>{description}</p>{terms}",
-                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.StandardButton(
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                ),
                 self,
             )
-            dialog.setDefaultButton(QMessageBox.No)
-            if dialog.exec_() != QMessageBox.Yes:
+            dialog.setDefaultButton(QMessageBox.StandardButton.No)
+            if dialog.exec() != QMessageBox.StandardButton.Yes:
                 box = self._checkboxes[pov.pov_component]
                 blocked = box.blockSignals(True)
                 box.setChecked(False)
@@ -576,7 +578,7 @@ class ServerWidget(QWidget):
 
         self._manage_button = QToolButton(self)
         self._manage_button.setText(_("Manage"))
-        self._manage_button.setPopupMode(QToolButton.InstantPopup)
+        self._manage_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._manage_button.setMinimumWidth(150)
 
         menu = QMenu(self)
@@ -621,7 +623,7 @@ class ServerWidget(QWidget):
             scroll = QScrollArea(tabs)
             scroll.setWidget(tab)
             scroll.setWidgetResizable(True)
-            scroll.setFrameStyle(QFrame.NoFrame)
+            scroll.setFrameStyle(QFrame.Shape.NoFrame)
             scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             tabs.addTab(scroll, tab.title)
 
@@ -664,7 +666,7 @@ class ServerWidget(QWidget):
             path = Path(Settings._server_path.default)
             path.mkdir(parents=True, exist_ok=True)
         path = QFileDialog.getExistingDirectory(
-            self, _("Select Directory"), str(path), QFileDialog.ShowDirsOnly
+            self, _("Select Directory"), str(path), QFileDialog.Option.ShowDirsOnly
         )
         if path:
             path = Path(path)
@@ -699,7 +701,9 @@ class ServerWidget(QWidget):
                 self,
                 _("No CUDA Devices Found"),
                 question,
-                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.StandardButton(
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                ),
                 QMessageBox.StandardButton.No,
             )
             return answer == QMessageBox.StandardButton.Yes
@@ -869,16 +873,18 @@ class ServerWidget(QWidget):
                 ])
 
                 msg_box = QMessageBox(
-                    QMessageBox.Warning,
+                    QMessageBox.Icon.Warning,
                     _("Verification Failed"),
                     _("The following files failed verification:")
                     + f"\n\n{failed_files}\n\n"
                     + _("Would you like to delete and re-download these files?"),
-                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.StandardButton(
+                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                    ),
                     self,
                 )
 
-                if msg_box.exec_() == QMessageBox.Yes:
+                if msg_box.exec() == QMessageBox.StandardButton.Yes:
                     await self._server.fix_models(bad_models, self._handle_progress)
         except Exception as e:
             self.show_error(e)
@@ -893,16 +899,18 @@ class ServerWidget(QWidget):
 
     async def _reinstall(self):
         msg_box = QMessageBox(
-            QMessageBox.Question,
+            QMessageBox.Icon.Question,
             _("Confirm Reinstallation"),
             _(
                 "This will reinstall the server components while keeping your downloaded models. Continue?"
             ),
-            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            ),
             self,
         )
 
-        if msg_box.exec_() != QMessageBox.Yes:
+        if msg_box.exec() != QMessageBox.StandardButton.Yes:
             return
 
         if model_licenses.requires_acceptance(self.selected_models) and not confirm_krea2_terms(
@@ -932,19 +940,19 @@ class ServerWidget(QWidget):
 
     async def _uninstall(self):
         msg_box = QMessageBox(
-            QMessageBox.Warning,
+            QMessageBox.Icon.Warning,
             _("Confirm Deletion"),
             _("WARNING: This will delete the entire server installation INCLUDING ALL MODELS!")
             + "\n\n"
             + _("This action cannot be undone.")
             + "\n\n"
             + _("Are you absolutely sure you want to continue?"),
-            QMessageBox.Cancel,
+            QMessageBox.StandardButton.Cancel,
             self,
         )
-        msg_box.addButton(_("Delete"), QMessageBox.DestructiveRole)
-        msg_box.setDefaultButton(QMessageBox.Cancel)
-        if msg_box.exec_() != 0:  # Destructive role returns 0
+        msg_box.addButton(_("Delete"), QMessageBox.ButtonRole.DestructiveRole)
+        msg_box.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        if msg_box.exec() != 0:  # Destructive role returns 0
             return
 
         if model_licenses.requires_acceptance(self.selected_models) and not confirm_krea2_terms(

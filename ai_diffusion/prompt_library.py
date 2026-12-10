@@ -10,9 +10,8 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 
-from PyQt5.QtCore import QObject, pyqtSignal
-
 from .image import Extent, Image
+from .qt.core import QObject, pyqtSignal
 from .util import client_logger as log
 from .util import user_data_dir
 

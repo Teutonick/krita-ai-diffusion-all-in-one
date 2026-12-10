@@ -1,6 +1,5 @@
-from PyQt5.QtWidgets import QComboBox, QWidget
-
 from ..localization import translate as _
+from ..qt.widgets import QComboBox, QWidget
 
 SFW = "safe"
 NSFW = "nsfw"

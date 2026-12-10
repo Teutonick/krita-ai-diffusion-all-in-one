@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 from aiohttp import ClientSession
-from PyQt5.QtCore import pyqtBoundSignal
 
 from ai_diffusion.model.updates import AutoUpdate, UpdateState, fork_releases_url, fork_repo
 from ai_diffusion.platform_tools import ZipFile
+from ai_diffusion.qt.core import pyqtBoundSignal
 
 from .conftest import CloudService, qtapp
 

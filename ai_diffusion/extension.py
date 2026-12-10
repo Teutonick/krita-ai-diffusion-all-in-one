@@ -3,16 +3,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 from krita import DockWidgetFactory, DockWidgetFactoryBase, Extension, Krita, Window  # type: ignore
-from PyQt5.QtWidgets import QAction
 
 from . import __version__, eventloop, media_storage
 from .backend.dictation import dictation
 from .model.model import Workspace
 from .model.root import root
+from .qt.widgets import QAction
 from .settings import settings
 from .ui import actions
 from .ui.diffusion import ImageDiffusionWidget
 from .ui.editing import LayerPromptActions
+from .ui.live_preview import LivePreviewDocker
 from .ui.settings import SettingsDialog
 from .util import client_logger as log
 
@@ -99,6 +100,10 @@ class AIToolsExtension(Extension):
 
 
 Krita.instance().addExtension(AIToolsExtension(Krita.instance()))
+dock_position = getattr(DockWidgetFactoryBase, "DockPosition", DockWidgetFactoryBase)
 Krita.instance().addDockWidgetFactory(
-    DockWidgetFactory("imageDiffusion", DockWidgetFactoryBase.DockRight, ImageDiffusionWidget)  # type: ignore
+    DockWidgetFactory("imageDiffusion", dock_position.DockRight, ImageDiffusionWidget)  # type: ignore
+)
+Krita.instance().addDockWidgetFactory(
+    DockWidgetFactory("imageDiffusionLivePreview", dock_position.DockMinimized, LivePreviewDocker)  # type: ignore
 )

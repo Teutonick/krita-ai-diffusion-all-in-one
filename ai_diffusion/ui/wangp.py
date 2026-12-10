@@ -3,17 +3,6 @@ from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (
-    QDialog,
-    QDialogButtonBox,
-    QFileDialog,
-    QLabel,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
-
 from ..backend.network import NetworkError
 from ..backend.wangp import WanGPClient
 from ..backend.wangp_launcher import (
@@ -24,6 +13,16 @@ from ..backend.wangp_launcher import (
     mcp_unavailable,
 )
 from ..localization import translate as _
+from ..qt.core import Qt
+from ..qt.widgets import (
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 from ..settings import settings
 from .settings import wangp_mcp_hint
 
@@ -46,7 +45,7 @@ def _show_help(parent: QWidget, title: str, markup: str, actions: list[str]):
         button.clicked.connect(lambda _checked, index=index: dialog.done(index))
     layout.addWidget(buttons)
     dialog.resize(520, dialog.sizeHint().height())
-    return dialog.exec_()
+    return dialog.exec()
 
 
 async def connect_wangp(

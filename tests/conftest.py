@@ -6,19 +6,20 @@ import os
 import shutil
 import subprocess
 import sys
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
 import aiohttp
 import psutil
-import PyQt5
 import pytest
-from PyQt5.QtCore import QCoreApplication
 
 sys.path.append(str(Path(__file__).parent.parent))
 from ai_diffusion import eventloop, util
 from ai_diffusion.backend import network
 from ai_diffusion.document import KritaDocument
+from ai_diffusion.qt import binding
+from ai_diffusion.qt.core import QCoreApplication
 
 from .config import result_dir
 
@@ -28,7 +29,9 @@ from .config import result_dir
 # before any timer can be started.
 _qt_app = QCoreApplication.instance() or QCoreApplication([])
 # PyQt5's generated Qt prefix can contain question marks in non-ASCII Windows paths.
-_qt_app.addLibraryPath(str(Path(PyQt5.__file__).parent / "Qt5" / "plugins"))
+qt_package = import_module(binding)
+assert qt_package.__file__ is not None
+_qt_app.addLibraryPath(str(Path(qt_package.__file__).parent / f"Qt{binding[-1]}" / "plugins"))
 eventloop.setup()
 
 root_dir = Path(__file__).parent.parent

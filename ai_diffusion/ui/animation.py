@@ -1,7 +1,12 @@
 from __future__ import annotations
 
-from PyQt5.QtCore import QMetaObject, Qt
-from PyQt5.QtWidgets import (
+from ..image import Extent, Image
+from ..localization import translate as _
+from ..model.model import DocumentModel
+from ..model.properties import Bind, Binding, bind, bind_combo, bind_toggle
+from ..model.root import root
+from ..qt.core import QMetaObject, Qt
+from ..qt.widgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -11,13 +16,8 @@ from PyQt5.QtWidgets import (
     QSizePolicy,
     QVBoxLayout,
     QWidget,
+    combo_minimum_contents,
 )
-
-from ..image import Extent, Image
-from ..localization import translate as _
-from ..model.model import DocumentModel
-from ..model.properties import Bind, Binding, bind, bind_combo, bind_toggle
-from ..model.root import root
 from ..settings import settings
 from . import theme
 from .control import ControlListWidget
@@ -112,13 +112,11 @@ class AnimationWidget(QWidget):
 
         self.target_layer = QComboBox(self)
         self.target_layer.setMinimumContentsLength(20)
-        self.target_layer.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLength
-        )
+        self.target_layer.setSizeAdjustPolicy(combo_minimum_contents)
         layout.addWidget(self.target_layer)
 
         self.preview_area = QLabel(self)
-        self.preview_area.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.preview_area.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.preview_area.setAlignment(
             Qt.AlignmentFlag(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         )

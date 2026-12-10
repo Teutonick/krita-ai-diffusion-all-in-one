@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (
+from ..backend import model_licenses, resources
+from ..localization import translate as _
+from ..qt.core import Qt
+from ..qt.widgets import (
     QApplication,
     QCheckBox,
     QDialog,
@@ -12,9 +14,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..backend import model_licenses, resources
-from ..localization import translate as _
 from .theme import grey
 
 
@@ -68,9 +67,11 @@ class Krea2TermsDialog(QDialog):
         layout.addWidget(self.reviewed)
         layout.addWidget(self.understood)
         layout.addStretch()
-        buttons = QDialogButtonBox(QDialogButtonBox.Cancel, Qt.Orientation.Horizontal, self)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel, Qt.Orientation.Horizontal, self
+        )
         self.accept_button = QPushButton("Accept model terms", self)
-        buttons.addButton(self.accept_button, QDialogButtonBox.AcceptRole)
+        buttons.addButton(self.accept_button, QDialogButtonBox.ButtonRole.AcceptRole)
         self.accept_button.setEnabled(False)
         self.reviewed.toggled.connect(self._update_accept)
         self.understood.toggled.connect(self._update_accept)
@@ -87,7 +88,7 @@ def confirm_krea2_terms(parent: QWidget | None = None):
         return True
     if not isinstance(QApplication.instance(), QApplication):
         return False
-    if Krea2TermsDialog(parent).exec_() != QDialog.Accepted:
+    if Krea2TermsDialog(parent).exec() != QDialog.DialogCode.Accepted:
         return False
     model_licenses.acknowledge()
     return True
@@ -117,7 +118,7 @@ class IdeogramAccessDialog(QDialog):
 
         label = QLabel(_("Hugging Face read token"), self)
         self.token = QLineEdit(self)
-        self.token.setEchoMode(QLineEdit.Password)
+        self.token.setEchoMode(QLineEdit.EchoMode.Password)
         self.token.setPlaceholderText("hf_…")
         label.setBuddy(self.token)
         layout.addWidget(label)
@@ -132,8 +133,10 @@ class IdeogramAccessDialog(QDialog):
         note.setWordWrap(True)
         layout.addWidget(note)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Cancel, Qt.Orientation.Horizontal, self)
-        buttons.addButton(QPushButton(_("Download"), self), QDialogButtonBox.AcceptRole)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel, Qt.Orientation.Horizontal, self
+        )
+        buttons.addButton(QPushButton(_("Download"), self), QDialogButtonBox.ButtonRole.AcceptRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -141,7 +144,7 @@ class IdeogramAccessDialog(QDialog):
 
 def request_ideogram_access(parent: QWidget):
     dialog = IdeogramAccessDialog(parent)
-    token = dialog.token.text().strip() if dialog.exec_() == QDialog.Accepted else None
+    token = dialog.token.text().strip() if dialog.exec() == QDialog.DialogCode.Accepted else None
     dialog.token.clear()
     dialog.deleteLater()
     return token

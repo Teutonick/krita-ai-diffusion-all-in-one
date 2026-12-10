@@ -14,8 +14,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from typing import NamedTuple
 
-from PyQt5.QtNetwork import QNetworkAccessManager, QSslSocket
-
 from .. import eventloop, media_storage, util
 from ..localization import translate as _
 from ..platform_tools import (
@@ -28,6 +26,7 @@ from ..platform_tools import (
     is_windows,
     platform_id,
 )
+from ..qt.network import QNetworkAccessManager, QSslSocket
 from ..settings import ServerBackend, settings
 from ..util import client_logger as log
 from ..util import server_logger as server_log

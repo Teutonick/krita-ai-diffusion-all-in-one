@@ -5,8 +5,13 @@ import random
 import re
 import time
 
-from PyQt5.QtCore import pyqtSignal
-from PyQt5.QtWidgets import (
+from .. import eventloop
+from ..backend import ollama
+from ..backend.network import NetworkError
+from ..localization import translate as _
+from ..model.root import root
+from ..qt.core import pyqtSignal
+from ..qt.widgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -18,12 +23,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend import ollama
-from ..backend.network import NetworkError
-from ..localization import translate as _
-from ..model.root import root
 from ..settings import settings
 from ..util import client_logger as log
 from ..util import user_data_dir

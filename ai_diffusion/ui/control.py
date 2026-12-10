@@ -1,8 +1,13 @@
 from __future__ import annotations
 
-from PyQt5.QtCore import QMetaObject, QRegularExpression, Qt, pyqtSignal
-from PyQt5.QtGui import QRegularExpressionValidator, QResizeEvent
-from PyQt5.QtWidgets import (
+from ..backend.resources import ControlMode
+from ..localization import translate as _
+from ..model.control import ControlLayer, ControlLayerList
+from ..model.properties import Binding, bind, bind_combo, bind_toggle
+from ..model.root import root
+from ..qt.core import QMetaObject, QRegularExpression, Qt, pyqtSignal
+from ..qt.gui import QRegularExpressionValidator, QResizeEvent
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QFrame,
@@ -14,13 +19,8 @@ from PyQt5.QtWidgets import (
     QToolButton,
     QVBoxLayout,
     QWidget,
+    combo_minimum_contents,
 )
-
-from ..backend.resources import ControlMode
-from ..localization import translate as _
-from ..model.control import ControlLayer, ControlLayerList
-from ..model.properties import Binding, bind, bind_combo, bind_toggle
-from ..model.root import root
 from . import theme
 from .interval_slider import IntervalSlider
 from .theme import SignalBlocker
@@ -47,9 +47,7 @@ class ControlWidget(QWidget):
 
         self.layer_select = QComboBox(self)
         self.layer_select.setMinimumContentsLength(20)
-        self.layer_select.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLength
-        )
+        self.layer_select.setSizeAdjustPolicy(combo_minimum_contents)
         self._update_layers()
         root.active_model.layers.changed.connect(self._update_layers)
 

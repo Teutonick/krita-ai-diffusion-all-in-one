@@ -13,8 +13,6 @@ from unittest.mock import Mock
 import pytest
 from krita import Document as MockKritaDocument
 from krita import Krita, Selection
-from PyQt5.QtCore import QByteArray, Qt
-from PyQt5.QtWidgets import QApplication
 
 from ai_diffusion.backend import pov, workflow
 from ai_diffusion.backend.api import ConditioningInput, WorkflowInput, WorkflowKind
@@ -32,6 +30,8 @@ from ai_diffusion.model.jobs import Job, JobKind, JobParams, JobRegion, JobState
 from ai_diffusion.model.model import DocumentModel, ErrorKind, ProgressKind, no_error
 from ai_diffusion.model.root import root
 from ai_diffusion.pose_studio import PoseScene
+from ai_diffusion.qt.core import QByteArray, Qt
+from ai_diffusion.qt.widgets import QApplication
 from ai_diffusion.settings import (
     ApplyBehavior,
     ApplyRegionBehavior,

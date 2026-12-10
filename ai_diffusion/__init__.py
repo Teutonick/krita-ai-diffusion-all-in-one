@@ -1,6 +1,6 @@
 """Generative AI plugin for Krita"""
 
-__version__ = "1.53.0-all-in-one.128"
+__version__ = "1.53.0-all-in-one.201"
 
 import importlib.util
 
@@ -18,8 +18,8 @@ if importlib.util.find_spec("krita"):
 
     if not getattr(krita, "IS_MOCK", False):
         krita_ver = krita.Krita.instance().version()
-        if not krita_ver.startswith("5"):
-            raise ImportError(f"This Plugin is for Krita 5.x, but you are using Krita {krita_ver}.")
+        if krita_ver.split(".", 1)[0] not in ("5", "6"):
+            raise ImportError(f"This plugin requires Krita 5.x or 6.x. Found Krita {krita_ver}.")
 
         from .extension import AIToolsExtension as AIToolsExtension
 

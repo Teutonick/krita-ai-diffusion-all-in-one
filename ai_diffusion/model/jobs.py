@@ -4,18 +4,19 @@ from collections import deque
 from dataclasses import dataclass, field, fields
 from datetime import datetime, timezone
 from enum import Enum, Flag
-from typing import TYPE_CHECKING, Any, NamedTuple
-
-from PyQt5.QtCore import QObject, pyqtSignal
+from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 from ..backend.api import InpaintMode, WorkflowKind
 from ..image import Bounds, ImageCollection
+from ..qt.core import QObject, pyqtSignal
 from ..settings import settings
 from ..style import Style
 from ..util import ensure
 
 if TYPE_CHECKING:
     from . import control
+
+_FlagValue = TypeVar("_FlagValue")
 
 
 class JobState(Flag):
@@ -306,8 +307,11 @@ class JobQueue(QObject):
         self.job_discarded.emit(job)
 
     def prune(self, keep: Job):
-        while self._memory_usage > settings.history_size and self._entries[0] != keep:
-            self._discard_job(self._entries[0])
+        for job in list(self._entries):
+            if self._memory_usage <= settings.history_size or job is keep:
+                break
+            if not any(job.favorites.values()):
+                self._discard_job(job)
 
     def discard_job(self, job_id: str):
         if job := self.find(job_id):
@@ -318,8 +322,17 @@ class JobQueue(QObject):
         if len(job.results) <= 1 or job.kind is JobKind.animation:
             self._discard_job(job)
             return
-        for i in range(index, len(job.results) - 1):
-            job.in_use[i] = job.in_use.get(i + 1, False)
+
+        def shift_flags(flags: dict[int, _FlagValue]):
+            flags.pop(index, None)
+            for i in range(index + 1, len(job.results)):
+                if i in flags:
+                    flags[i - 1] = flags.pop(i)
+
+        shift_flags(job.in_use)
+        shift_flags(job.favorites)
+        shift_flags(job.ratings)
+        shift_flags(job.eagle)
         img = job.results.remove(index)
         self._memory_usage -= img.size / (1024**2)
         self.result_discarded.emit(self.Item(job_id, index))

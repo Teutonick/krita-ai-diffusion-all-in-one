@@ -1,8 +1,16 @@
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from PyQt5.QtCore import QLocale, Qt, pyqtSignal
-from PyQt5.QtWidgets import (
+from .. import eventloop
+from ..backend.client import ClientModels
+from ..backend.comfy_client import ComfyClient
+from ..backend.model_inventory import InstalledModel, delete_installed_model, installed_models
+from ..backend.resources import Arch
+from ..backend.server import Server, ServerState
+from ..localization import translate as _
+from ..model.root import root
+from ..qt.core import QLocale, Qt, pyqtSignal
+from ..qt.widgets import (
     QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
@@ -15,15 +23,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend.client import ClientModels
-from ..backend.comfy_client import ComfyClient
-from ..backend.model_inventory import InstalledModel, delete_installed_model, installed_models
-from ..backend.resources import Arch
-from ..backend.server import Server, ServerState
-from ..localization import translate as _
-from ..model.root import root
 from ..settings import ServerMode, settings
 
 _item_role = Qt.ItemDataRole.UserRole
@@ -216,7 +215,7 @@ class InstalledModelsTab(QWidget):
         dialog.addButton(QMessageBox.StandardButton.Cancel)
         dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
         confirmed_path = self._scanned_path
-        dialog.exec_()
+        dialog.exec()
         if (
             dialog.clickedButton() != delete
             or confirmed_path != self._scanned_path

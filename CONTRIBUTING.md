@@ -56,6 +56,17 @@ The easiest way to run a development version of the plugin is to create symlinks
 1. `git submodule update --init`
 1. `./install.py`
 
+### Qt compatibility
+
+The plugin uses PyQt5 in Krita 5 and PyQt6 in Krita 6. Import Qt classes through
+`ai_diffusion.qt` so they come from the binding used by Krita.
+
+Outside Krita, tests and the design preview use PyQt5 by default. To exercise
+PyQt6, install it in your development environment and set
+`AI_DIFFUSION_QT_MAJOR=6` before starting Python. Run each binding in a separate
+process. For widget tests, start pytest with a `QApplication` using
+`QT_QPA_PLATFORM=offscreen`.
+
 ### Code formatting
 
 The codebase uses [ruff](https://docs.astral.sh/ruff/) for linting. You can

@@ -10,9 +10,17 @@ import sys
 from collections.abc import Generator
 from pathlib import Path
 
-from PyQt5.QtCore import QByteArray, Qt, QTimer
-from PyQt5.QtGui import QImage, QPixmap
-from PyQt5.QtWidgets import (
+root_dir = Path(__file__).parent.parent
+sys.path.insert(0, str(root_dir))
+sys.path.insert(0, str(root_dir / "tests" / "mock"))
+
+import krita
+
+from ai_diffusion import eventloop
+from ai_diffusion.model.root import root
+from ai_diffusion.qt.core import QByteArray, Qt, QTimer
+from ai_diffusion.qt.gui import QImage, QPixmap
+from ai_diffusion.qt.widgets import (
     QApplication,
     QCheckBox,
     QGroupBox,
@@ -26,16 +34,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-root_dir = Path(__file__).parent.parent
-sys.path.insert(0, str(root_dir))
-sys.path.insert(0, str(root_dir / "tests" / "mock"))
-
-
-import krita
-
-from ai_diffusion import eventloop
-from ai_diffusion.model.root import root
 from ai_diffusion.settings import settings
 from ai_diffusion.ui.diffusion import ImageDiffusionWidget
 from ai_diffusion.ui.settings import SettingsDialog
@@ -486,7 +484,7 @@ def main():
 
     if args.exit:
         QTimer.singleShot(0, app.quit)
-    sys.exit(app.exec_())
+    sys.exit(app.exec())
 
 
 if __name__ == "__main__":

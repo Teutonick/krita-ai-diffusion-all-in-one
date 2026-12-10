@@ -5,8 +5,23 @@ import time
 from enum import Enum
 from functools import partial
 
-from PyQt5.QtCore import QEvent, QMetaObject, QObject, QPoint, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import (
+from .. import eventloop
+from ..backend import moss_layout, ollama, wangp, wangp_movie, workflow
+from ..backend.client import Client
+from ..backend.comfy_client import ComfyClient
+from ..backend.network import NetworkError
+from ..backend.ollama import EnhanceTask
+from ..backend.resources import Arch
+from ..backend.wangp_launcher import mcp_unavailable
+from ..document import LayerType
+from ..image import Bounds, Extent, Image
+from ..localization import translate as _
+from ..model.model import Error, ErrorKind, Workspace
+from ..model.properties import Binding
+from ..model.region import Region, RegionLink, RootRegion, translate_prompt
+from ..model.root import root
+from ..qt.core import QEvent, QMetaObject, QObject, QPoint, QSize, Qt, QTimer, pyqtSignal
+from ..qt.gui import (
     QFont,
     QFontMetrics,
     QGuiApplication,
@@ -18,7 +33,7 @@ from PyQt5.QtGui import (
     QResizeEvent,
     QTextCursor,
 )
-from PyQt5.QtWidgets import (
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -36,22 +51,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend import moss_layout, ollama, wangp, wangp_movie, workflow
-from ..backend.client import Client
-from ..backend.comfy_client import ComfyClient
-from ..backend.network import NetworkError
-from ..backend.ollama import EnhanceTask
-from ..backend.resources import Arch
-from ..backend.wangp_launcher import mcp_unavailable
-from ..document import LayerType
-from ..image import Bounds, Extent, Image
-from ..localization import translate as _
-from ..model.model import Error, ErrorKind, Workspace
-from ..model.properties import Binding
-from ..model.region import Region, RegionLink, RootRegion, translate_prompt
-from ..model.root import root
 from ..text import char16_index_to_str_index, format_option_group, str_index_to_char16_index
 from ..util import client_logger as log
 from ..util import ensure
@@ -523,7 +522,9 @@ class ActiveRegionWidget(QFrame):
             self._no_region_label.setText(_("Active layer cannot be linked to a region"))
 
     def _show_link_menu(self):
-        active_layer = self._root.layers.active
+        active_layer = self._root.layers.get_active()
+        if active_layer is None:
+            return
         menu = QMenu()
         for region in self._root:
             if region is not self._region:
@@ -541,7 +542,7 @@ class ActiveRegionWidget(QFrame):
                 action.triggered.connect(partial(link, region))
 
         pos = self._link_region_button.rect().bottomLeft()
-        menu.exec_(self._link_region_button.mapToGlobal(pos))
+        menu.exec(self._link_region_button.mapToGlobal(pos))
 
     @property
     def is_slim(self):
@@ -768,7 +769,7 @@ class ActiveRegionWidget(QFrame):
         dialog = InstructionDialog(
             self._last_instruction, self, self.has_negative, self._instruction_to_negative
         )
-        if dialog.exec_() == QDialog.DialogCode.Accepted and dialog.text:
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.text:
             self._last_instruction = dialog.text
             if self.has_negative:
                 self._instruction_to_negative = dialog.to_negative
@@ -966,8 +967,13 @@ class ActiveRegionWidget(QFrame):
             animation_source = ""
             if task.uses_image:
                 if animation_prompt:
-                    layer = model.layers.active
-                    if layer.is_root or not layer.type.is_image or layer.bounds.is_zero:
+                    layer = model.layers.get_active()
+                    if (
+                        layer is None
+                        or layer.is_root
+                        or not layer.type.is_image
+                        or layer.bounds.is_zero
+                    ):
                         self._report_error(_("Choose a non-empty image layer or group."))
                         return
                     selection_bounds = model.document.selection_bounds

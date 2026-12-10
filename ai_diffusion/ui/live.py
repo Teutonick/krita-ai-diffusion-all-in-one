@@ -1,8 +1,14 @@
 from __future__ import annotations
 
-from PyQt5.QtCore import QMetaObject, QRectF, Qt, QTimer
-from PyQt5.QtGui import QColor, QFont, QPainter, QPen
-from PyQt5.QtWidgets import (
+from ..backend.resources import Arch
+from ..image import Extent, Image
+from ..localization import translate as _
+from ..model.model import DocumentModel
+from ..model.properties import Bind, Binding, bind
+from ..model.root import root
+from ..qt.core import QMetaObject, QRectF, Qt, QTimer
+from ..qt.gui import QColor, QFont, QPainter, QPen
+from ..qt.widgets import (
     QHBoxLayout,
     QLabel,
     QSizePolicy,
@@ -10,13 +16,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..backend.resources import Arch
-from ..image import Extent, Image
-from ..localization import translate as _
-from ..model.model import DocumentModel
-from ..model.properties import Bind, Binding, bind
-from ..model.root import root
 from . import theme
 from .control import ControlListWidget
 from .region import ActiveRegionWidget, PromptHeader

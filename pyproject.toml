@@ -55,7 +55,7 @@ exclude = [
     "ai_diffusion/debugpy",
 ]
 ignore = ["ai_diffusion/websockets", "ai_diffusion/debugpy", "krita.pyi"]
-extraPaths = ["scripts/typeshed"]
+extraPaths = [".", "scripts/typeshed"]
 reportMissingModuleSource = false
 typeCheckingMode = "standard"
 

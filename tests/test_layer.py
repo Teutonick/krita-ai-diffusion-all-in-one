@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from krita import Document
-from PyQt5.QtCore import Qt
 
 from ai_diffusion.eventloop import process_python_events
 from ai_diffusion.image import BlendMode, Bounds, Extent, Image
 from ai_diffusion.layer import LayerManager
+from ai_diffusion.qt.core import Qt
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -201,9 +201,7 @@ def test_active_already_observed():
 
 
 def test_active_in_tree_but_manager_stale():
-    """Update path: active node exists in the document hierarchy but the manager
-    hasn't polled since it was added.  Accessing .active triggers a forced update
-    that discovers the node and returns it."""
+    """Only explicit refresh discovers a newly active layer."""
     mgr, doc = make_manager()
     root = doc.rootNode()
 
@@ -215,11 +213,33 @@ def test_active_in_tree_but_manager_stale():
     # Manager is stale: second_node is not yet in _layers.
     assert mgr.find(second_node.uniqueId()) is None
 
-    layer = mgr.active
+    assert mgr.active._node is not second_node
+    layer = mgr.get_active()
 
-    # .active must have run an internal update to discover the node.
+    assert layer is not None
     assert layer._node is second_node
     assert mgr.find(second_node.uniqueId()) is not None
+
+
+def test_document_closes_during_active_node_lookup(monkeypatch):
+    mgr, doc = make_manager()
+    previous = mgr.active
+
+    def active_node():
+        monkeypatch.setattr(doc, "rootNode", lambda: None)
+        assert mgr.active is previous
+        assert mgr.get_active() is None
+        return previous.node
+
+    monkeypatch.setattr(doc, "activeNode", active_node)
+    assert mgr.get_active() is None
+
+
+def test_document_has_no_active_node_on_initialization(monkeypatch):
+    doc = Document()
+    monkeypatch.setattr(doc, "activeNode", lambda: None)
+    mgr, _ = make_manager(doc)
+    assert mgr.get_active() is None
 
 
 def test_active_not_in_tree_falls_back_to_last_active():

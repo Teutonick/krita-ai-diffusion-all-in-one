@@ -14,9 +14,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from PyQt5.QtCore import QMetaObject, QObject, Qt, QUuid, pyqtSignal
-from PyQt5.QtGui import QBrush, QColor, QImage, QPainter
-
 from .. import eventloop, media_storage, util
 from ..backend import model_licenses, moss_layout, pov, resolution, workflow
 from ..backend.api import (
@@ -58,6 +55,8 @@ from ..layer import Layer, LayerType, RestoreActiveLayer
 from ..localization import translate as _
 from ..pose import Pose
 from ..pose_studio import PoseScene
+from ..qt.core import QMetaObject, QObject, Qt, QUuid, pyqtSignal
+from ..qt.gui import QBrush, QColor, QImage, QPainter
 from ..settings import (
     ApplyBehavior,
     ApplyRegionBehavior,
@@ -471,6 +470,9 @@ class DocumentModel(QObject, ObservableProperties):
 
     def _generate(self, queue_mode: QueueMode, allow_resolution_retry=False):
         """Enqueue image generation for the current setup."""
+        if self.layers.get_active() is None:
+            self.loop_generate = False
+            return
         ok, msg = self._doc.check_color_mode()
         if not ok and msg:
             self.report_error(msg)
@@ -1424,21 +1426,24 @@ class DocumentModel(QObject, ObservableProperties):
         region_behavior=ApplyRegionBehavior.layer_group,
         prefix="",
     ):
+        active = self.layers.get_active()
+        if active is None:
+            return
         if params.resize_canvas and self.document.extent != image.extent:
             self.document.resize_canvas(*image.extent)
 
         bounds = Bounds(*params.bounds.offset, *image.extent)
         if len(params.regions) == 0 or region_behavior is ApplyRegionBehavior.none:
             if behavior is ApplyBehavior.replace:
-                self.layers.update_layer_image(self.layers.active, image, bounds)
+                self.layers.update_layer_image(active, image, bounds)
             else:
                 prefix = _model_name_prefix(params) + prefix
                 name = f"{prefix}{trim_text(params.name, 200)} ({params.seed})"
-                pos = self.layers.active if behavior is ApplyBehavior.layer_active else None
+                pos = active if behavior is ApplyBehavior.layer_active else None
                 self.layers.create(name, image, bounds, above=pos)
         else:  # apply to regions
             with RestoreActiveLayer(self.layers) as restore:
-                active_id = Region.link_target(self.layers.active).id_string
+                active_id = Region.link_target(active).id_string
                 for job_region in params.regions:
                     result = self.create_result_layer(
                         image, params, job_region, region_behavior, prefix
@@ -1543,7 +1548,8 @@ class DocumentModel(QObject, ObservableProperties):
             self.document.import_animation(frames, self.document.playback_time_range[0])
 
         async def _set_layer_name():
-            self.layers.active.name = f"[Animation] {trim_text(job.params.name, 200)}"
+            if layer := self.layers.get_active():
+                layer.name = f"[Animation] {trim_text(job.params.name, 200)}"
 
         eventloop.run(_set_layer_name())
 
@@ -1724,7 +1730,9 @@ class DocumentModel(QObject, ObservableProperties):
             self._segment(SegmentInput(SegmentMode.text, prompt), f"{_('Select')}: {prompt}")
 
     def remove_background(self):
-        layer = self.layers.active
+        layer = self.layers.get_active()
+        if layer is None:
+            return
         if layer.type.is_mask or layer.type is LayerType.filtermask:
             layer = layer.parent_layer or layer
         if layer.is_root:
@@ -2151,6 +2159,7 @@ class LiveGeneration(QObject, ObservableProperties):
     is_active = Property(False, setter="toggle")
     vram_warning = Property(no_error)
     is_active_changed = pyqtSignal(bool)
+    preview_changed = pyqtSignal()
     vram_warning_changed = pyqtSignal(Error)
     debounce = 0.4
     poll_interval = 0.1
@@ -2162,6 +2171,7 @@ class LiveGeneration(QObject, ObservableProperties):
         self._revision = 0
         self._session = 0
         self._preview_visible = False
+        self.preview: tuple[Image, Bounds] | None = None
         self.seed_settings_before_live: SeedSettings | None = None
 
     def dismiss_vram_warning(self):
@@ -2230,6 +2240,9 @@ class LiveGeneration(QObject, ObservableProperties):
 
     def suspend(self):
         self._revision += 1
+        if self.preview is not None:
+            self.preview = None
+            self.preview_changed.emit()
         model = self._model()
         if model and (self._preview_visible or model._layer_is_live_preview):
             self._preview_visible = False
@@ -2314,6 +2327,8 @@ class LiveGeneration(QObject, ObservableProperties):
                                 _("[Live] Preview"), image, bounds, live=True
                             )
                             self._preview_visible = True
+                            self.preview = image, bounds
+                            self.preview_changed.emit()
                         if job in model.jobs:
                             model.jobs.remove(job)
                         if (stale or cancel_requested) and revision == self._revision:
@@ -2482,7 +2497,10 @@ class LiveWorkspace(QObject, ObservableProperties):
         assert self.result is not None and self._result_params is not None
         params = copy(self._result_params)
         if layer_only and len(self._result_params.regions) > 0:
-            active = Region.link_target(self.model.layers.active).id_string
+            layer = self.model.layers.get_active()
+            if layer is None:
+                return
+            active = Region.link_target(layer).id_string
             if region := next((r for r in params.regions if r.layer_id == active), None):
                 params.regions = [region]
 
@@ -2503,6 +2521,11 @@ class LiveWorkspace(QObject, ObservableProperties):
     @property
     def result_composition(self):
         return self._result_composition
+
+    @property
+    def preview(self):
+        if self._result_composition is not None and self._result_params is not None:
+            return self._result_composition, self._result_params.bounds
 
     def set_result(self, value: Image, params: JobParams):
         canvas = self.model._get_current_image(params.bounds, exclude_internal=False)
@@ -2552,7 +2575,8 @@ class LiveWorkspace(QObject, ObservableProperties):
         self.model.document.import_animation(self._keyframes, self._keyframe_start)
         start, end = self._keyframe_start, self._keyframe_start + len(self._keyframes)
         prompt = self.model.regions.active_or_root.positive
-        self.model.layers.active.name = f"[Rec] {start}-{end}: {prompt}"
+        if layer := self.model.layers.get_active():
+            layer.name = f"[Rec] {start}-{end}: {prompt}"
         self._keyframes = []
 
 
@@ -2637,7 +2661,10 @@ class AnimationWorkspace(QObject, ObservableProperties):
         m = self._model
         doc = m.document
         requires_image = m.strength < 1.0 or m.is_editing
-        if requires_image and not m.layers.active.is_animated:
+        layer = m.layers.get_active()
+        if layer is None:
+            return
+        if requires_image and not layer.is_animated:
             m.report_error(_("The active layer does not contain an animation."))
             return
 
@@ -2655,7 +2682,9 @@ class AnimationWorkspace(QObject, ObservableProperties):
     async def _generate_batch(self):
         m = self._model
         doc = m.document
-        layer = m.layers.active
+        layer = m.layers.get_active()
+        if layer is None:
+            return
         start_frame, end_frame = doc.playback_time_range
         extent = doc.extent
         bounds = Bounds(0, 0, *extent)
@@ -2713,8 +2742,9 @@ class AnimationWorkspace(QObject, ObservableProperties):
 
     async def _update_layer_name(self, name: str):
         doc = self._model.document
-        doc.layers.active.name = name
-        self.target_layer = doc.layers.active.id
+        if layer := doc.layers.get_active():
+            layer.name = name
+            self.target_layer = layer.id
 
     def _update_target_image(self):
         if self.batch_mode:

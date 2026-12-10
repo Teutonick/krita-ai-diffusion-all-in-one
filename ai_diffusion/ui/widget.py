@@ -4,8 +4,26 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from krita import Krita
-from PyQt5.QtCore import QEvent, QMetaObject, QSize, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
-from PyQt5.QtGui import (
+
+from ..backend.client import resolve_arch
+from ..backend.resources import Arch
+from ..backend.workflow import apply_strength, snap_to_percent
+from ..localization import translate as _
+from ..model.jobs import JobKind, JobState
+from ..model.model import (
+    DocumentModel,
+    Error,
+    ErrorKind,
+    ProgressKind,
+    QueueMode,
+    SamplingQuality,
+    Workspace,
+    no_error,
+)
+from ..model.properties import Bind, Binding, bind, bind_combo
+from ..model.root import root
+from ..qt.core import QEvent, QMetaObject, QSize, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
+from ..qt.gui import (
     QCloseEvent,
     QColor,
     QDesktopServices,
@@ -23,7 +41,7 @@ from PyQt5.QtGui import (
     QTextCharFormat,
     QTextCursor,
 )
-from PyQt5.QtWidgets import (
+from ..qt.widgets import (
     QAction,
     QCheckBox,
     QComboBox,
@@ -46,24 +64,6 @@ from PyQt5.QtWidgets import (
     QWidget,
     QWidgetAction,
 )
-
-from ..backend.client import resolve_arch
-from ..backend.resources import Arch
-from ..backend.workflow import apply_strength, snap_to_percent
-from ..localization import translate as _
-from ..model.jobs import JobKind, JobState
-from ..model.model import (
-    DocumentModel,
-    Error,
-    ErrorKind,
-    ProgressKind,
-    QueueMode,
-    SamplingQuality,
-    Workspace,
-    no_error,
-)
-from ..model.properties import Bind, Binding, bind, bind_combo
-from ..model.root import root
 from ..settings import Settings, settings
 from ..style import Style, Styles
 from ..text import (
@@ -487,7 +487,7 @@ class QueueButton(QToolButton):
 
     def sizeHint(self) -> QSize:
         original = super().sizeHint()
-        width = original.height() * 0.75 + self.fontMetrics().width(" 99 ") + 31
+        width = original.height() * 0.75 + self.fontMetrics().horizontalAdvance(" 99 ") + 31
         return QSize(int(width), original.height())
 
     def _update_vram_indicator(self, usage: tuple[int, int] | None):
@@ -535,7 +535,7 @@ class StyleSelectWidget(QWidget):
         self.setLayout(layout)
 
         self._button = QPushButton(self)
-        self._button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self._button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._button.clicked.connect(self.open_picker)
         self._update_button()
         layout.addWidget(self._button, 3)
@@ -901,7 +901,7 @@ class TextPromptWidget(QPlainTextEdit):
             start_c16 = str_index_to_char16_index(text, start)
             cursor = self.textCursor()
             cursor.setPosition(min(start_c16 + char16_len(text_after_edit), char16_len(text)))
-            cursor.setPosition(min(start_c16, char16_len(text)), QTextCursor.KeepAnchor)
+            cursor.setPosition(min(start_c16, char16_len(text)), QTextCursor.MoveMode.KeepAnchor)
             self.setTextCursor(cursor)
 
 
@@ -1116,7 +1116,7 @@ class WorkspaceSelectWidget(QToolButton):
 
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.setMenu(menu)
-        self.setPopupMode(QToolButton.InstantPopup)
+        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.setToolTip(
             _("Switch between workspaces: image generation, upscaling, live preview and animation.")
         )
@@ -1175,7 +1175,7 @@ class GenerateButton(QPushButton):
 
     def minimumSizeHint(self):
         fm = self.fontMetrics()
-        return QSize(fm.width(self._operation) + 40, 12 + int(1.3 * fm.height()))
+        return QSize(fm.horizontalAdvance(self._operation) + 40, 12 + int(1.3 * fm.height()))
 
     def enterEvent(self, a0: QEvent | None):
         if (client := root.connection.client_if_connected) and client.user:
@@ -1199,7 +1199,8 @@ class GenerateButton(QPushButton):
     def paintEvent(self, a0: QPaintEvent | None) -> None:
         opt = QStyleOption()
         opt.initFrom(self)
-        opt.state |= QStyle.StateFlag.State_Sunken if self.isDown() else 0
+        if self.isDown():
+            opt.state |= QStyle.StateFlag.State_Sunken
         painter = QPainter(self)
         fm = self.fontMetrics()
         style = ensure(self.style())
@@ -1211,9 +1212,9 @@ class GenerateButton(QPushButton):
         rect = self.rect()
         pixmap = self.icon().pixmap(int(fm.height() * 1.3))
         pixmap_width = _get_width_dip(pixmap)
-        is_hover = int(opt.state) & QStyle.StateFlag.State_MouseOver
+        is_hover = opt.state & QStyle.StateFlag.State_MouseOver
         element = QStyle.PrimitiveElement.PE_PanelButtonCommand
-        content_width = fm.width(self._operation) + 5 + pixmap_width
+        content_width = fm.horizontalAdvance(self._operation) + 5 + pixmap_width
         content_rect = rect.adjusted(int(0.5 * (rect.width() - content_width)), 0, 0, 0)
         style.drawPrimitive(element, opt, painter, self)
         style.drawItemPixmap(painter, content_rect, align, pixmap)
@@ -1223,7 +1224,7 @@ class GenerateButton(QPushButton):
         cost_width = 0
         if is_hover and self._cost > 0:
             pixmap = self._cost_icon.pixmap(fm.height())
-            text_width = fm.width(str(self._cost))
+            text_width = fm.horizontalAdvance(str(self._cost))
             cost_width = text_width + 16 + pixmap_width
             cost_rect = rect.adjusted(rect.width() - cost_width, 0, 0, 0)
             painter.setOpacity(0.3)
@@ -1422,7 +1423,7 @@ def _paint_tool_drop_down(widget: QToolButton, text: str | None = None):
     rect = widget.rect()
     pixmap = widget.icon().pixmap(int(rect.height() * 0.75))
     element = QStyle.PrimitiveElement.PE_Widget
-    if int(opt.state) & QStyle.StateFlag.State_MouseOver:
+    if opt.state & QStyle.StateFlag.State_MouseOver:
         element = QStyle.PrimitiveElement.PE_PanelButtonCommand
     style.drawPrimitive(element, opt, painter, widget)
     style.drawItemPixmap(painter, rect.adjusted(4, 0, 0, 0), align, pixmap)

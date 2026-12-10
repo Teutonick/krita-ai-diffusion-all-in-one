@@ -1369,6 +1369,13 @@
     "Select a local file or an architecture with removable files.": null,
     "Deleting model files…": null,
     "Deleting by architecture keeps shared and external files.": null,
-    "Wait for the current server operation to finish.": null
+    "Wait for the current server operation to finish.": null,
+    "Fit preview": null,
+    "Fit": null,
+    "Start Live to see a preview": null,
+    "Zoom out": null,
+    "Zoom in": null,
+    "Follow canvas": null,
+    "AI Live Preview": null
   }
 }

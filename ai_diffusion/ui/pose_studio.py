@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-from importlib import import_module
 from queue import Empty
-
-from PyQt5.QtCore import QTimer, QUrl
-from PyQt5.QtGui import QDesktopServices
-from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..image import Extent
 from ..localization import translate as _
+from ..qt import qt6, qt_module
+from ..qt.core import QTimer, QUrl
+from ..qt.gui import QDesktopServices
+from ..qt.widgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QVBoxLayout, QWidget
 from ..vnccs_pose import VnccsSession, render_vnccs_pose
 
 
@@ -32,10 +31,11 @@ class VnccsPoseStudioDialog(QDialog):
         self._external = QPushButton(_("Open in Browser"), self)
         self._external.clicked.connect(self._open_external)
         try:
-            engine = import_module("PyQt5.QtWebEngineWidgets")
+            engine = qt_module("QtWebEngineWidgets")
+            core = qt_module("QtWebEngineCore") if qt6 else engine
             view = engine.QWebEngineView(self)
-            profile = engine.QWebEngineProfile(self)
-            view.setPage(engine.QWebEnginePage(profile, view))
+            profile = core.QWebEngineProfile(self)
+            view.setPage(core.QWebEnginePage(profile, view))
             self._profile = profile
             self._view = view
             layout.addWidget(view, 1)

@@ -4,8 +4,24 @@ from html import escape
 from pathlib import Path
 
 from krita import Krita
-from PyQt5.QtCore import QMetaObject, QSize, Qt, QUrl, pyqtSignal
-from PyQt5.QtGui import (
+
+from .. import __version__, eventloop, util
+from ..backend import ollama, resources
+from ..backend.client import Client, MissingResources, User
+from ..backend.cloud_client import CloudClient
+from ..backend.dictation import dictation
+from ..backend.dictation import supported as dictation_supported
+from ..backend.network import NetworkError
+from ..backend.resources import Arch, ResourceId
+from ..backend.server import Server, ServerState
+from ..localization import Localization
+from ..localization import translate as _
+from ..model.connection import ConnectionState, apply_performance_preset
+from ..model.properties import Binding
+from ..model.root import collect_diagnostics, root
+from ..model.updates import UpdateState
+from ..qt.core import QMetaObject, QSize, Qt, QUrl, pyqtSignal
+from ..qt.gui import (
     QColor,
     QCursor,
     QDesktopServices,
@@ -15,7 +31,7 @@ from PyQt5.QtGui import (
     QPainter,
     QPixmap,
 )
-from PyQt5.QtWidgets import (
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -36,22 +52,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import __version__, eventloop, util
-from ..backend import ollama, resources
-from ..backend.client import Client, MissingResources, User
-from ..backend.cloud_client import CloudClient
-from ..backend.dictation import dictation
-from ..backend.dictation import supported as dictation_supported
-from ..backend.network import NetworkError
-from ..backend.resources import Arch, ResourceId
-from ..backend.server import Server, ServerState
-from ..localization import Localization
-from ..localization import translate as _
-from ..model.connection import ConnectionState, apply_performance_preset
-from ..model.properties import Binding
-from ..model.root import collect_diagnostics, root
-from ..model.updates import UpdateState
 from ..settings import ImageFileFormat, PerformancePreset, ServerMode, Settings, settings
 from ..style import Style
 from .server import ServerWidget
@@ -1391,7 +1391,7 @@ class AboutSettings(SettingsTab):
         layout.addWidget(text)
         window.setLayout(layout)
         window.resize(min(self.width(), 800), 640)
-        window.exec_()
+        window.exec()
 
     def _open_logs(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(util.log_dir)))
@@ -1431,7 +1431,7 @@ class SettingsDialog(QDialog):
         self.setMinimumSize(QSize(960, 480))
         if screen := QGuiApplication.screenAt(QCursor.pos()):
             size = screen.availableSize()
-            min_w = min(size.width(), QFontMetrics(self.font()).width("M") * 100)
+            min_w = min(size.width(), QFontMetrics(self.font()).horizontalAdvance("M") * 100)
             self.resize(QSize(min_w, int(size.height() * 0.8)))
 
         layout = QHBoxLayout()

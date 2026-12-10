@@ -2,11 +2,11 @@ import json
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from PyQt5.QtNetwork import QNetworkReply
 
 from ai_diffusion.backend import wangp_launcher
 from ai_diffusion.backend.network import NetworkError
 from ai_diffusion.backend.wangp_launcher import launch_command
+from ai_diffusion.qt.network import QNetworkReply
 
 from .conftest import qtapp
 

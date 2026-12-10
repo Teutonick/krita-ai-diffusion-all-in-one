@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from PyQt5.QtCore import QSize, Qt
-from PyQt5.QtGui import QIcon
-from PyQt5.QtWidgets import (
+from ..localization import translate as _
+from ..model.root import root
+from ..prompt_library import PromptEntry, PromptLibrary
+from ..qt.core import QSize, Qt
+from ..qt.gui import QIcon
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -20,10 +23,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..localization import translate as _
-from ..model.root import root
-from ..prompt_library import PromptEntry, PromptLibrary
 from ..settings import settings
 from ..util import ensure
 from . import theme
@@ -355,7 +354,9 @@ class PromptBrowser(QWidget):
             self,
             _("Unsaved Changes"),
             _("Discard unsaved changes to this prompt?"),
-            QMessageBox.Discard | QMessageBox.Cancel,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
+            ),
             QMessageBox.StandardButton.Cancel,
         )
         return result == QMessageBox.StandardButton.Discard
@@ -388,7 +389,9 @@ class PromptBrowser(QWidget):
                 self,
                 _("Delete Prompt"),
                 _("Delete") + f' "{title}"?',
-                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.StandardButton(
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                ),
                 QMessageBox.StandardButton.No,
             )
             != QMessageBox.StandardButton.Yes

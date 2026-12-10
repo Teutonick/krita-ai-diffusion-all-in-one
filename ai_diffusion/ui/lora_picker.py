@@ -1,8 +1,24 @@
 from __future__ import annotations
 
-from PyQt5.QtCore import QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon, QPainter, QPixmap
-from PyQt5.QtWidgets import (
+from .. import eventloop
+from ..backend.lora_manager import (
+    LoraInfo,
+    arch_for_base_model,
+    enrich_lora_metadata,
+    fetch_commercial_use,
+    fetch_loras_pages,
+    fetch_model_preview_bytes,
+    load_cached_loras,
+    lora_preload_task,
+    merge_lora_inventory,
+    save_lora_cache,
+    set_favorite,
+)
+from ..localization import translate as _
+from ..model.root import root
+from ..qt.core import QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
+from ..qt.gui import QColor, QDesktopServices, QGuiApplication, QIcon, QPainter, QPixmap
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -23,23 +39,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend.lora_manager import (
-    LoraInfo,
-    arch_for_base_model,
-    enrich_lora_metadata,
-    fetch_commercial_use,
-    fetch_loras_pages,
-    fetch_model_preview_bytes,
-    load_cached_loras,
-    lora_preload_task,
-    merge_lora_inventory,
-    save_lora_cache,
-    set_favorite,
-)
-from ..localization import translate as _
-from ..model.root import root
 from ..settings import settings
 from ..text import format_option_group
 from ..util import ensure

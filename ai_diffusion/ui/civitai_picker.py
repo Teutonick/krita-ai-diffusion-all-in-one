@@ -3,32 +3,6 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 
-from PyQt5.QtCore import QRect, QSize, Qt, QTimer, QUrl
-from PyQt5.QtGui import (
-    QColor,
-    QDesktopServices,
-    QGuiApplication,
-    QIcon,
-    QPainter,
-    QPixmap,
-)
-from PyQt5.QtWidgets import (
-    QCheckBox,
-    QComboBox,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QListWidget,
-    QListWidgetItem,
-    QMenu,
-    QProgressBar,
-    QPushButton,
-    QSlider,
-    QToolButton,
-    QVBoxLayout,
-    QWidget,
-)
-
 from .. import eventloop
 from ..backend import civitai
 from ..backend.civitai import CivitaiModel, CivitaiVersion
@@ -45,6 +19,31 @@ from ..backend.lora_manager import (
 )
 from ..localization import translate as _
 from ..model.root import root
+from ..qt.core import QRect, QSize, Qt, QTimer, QUrl
+from ..qt.gui import (
+    QColor,
+    QDesktopServices,
+    QGuiApplication,
+    QIcon,
+    QPainter,
+    QPixmap,
+)
+from ..qt.widgets import (
+    QCheckBox,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMenu,
+    QProgressBar,
+    QPushButton,
+    QSlider,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 from ..settings import settings
 from ..util import ensure
 from . import theme

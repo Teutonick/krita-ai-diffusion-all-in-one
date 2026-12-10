@@ -30,12 +30,11 @@ _requests: RequestManager | None = None
 
 
 async def prepare_eagle_installer(callback):
-    from PyQt5.QtCore import QUrl
-    from PyQt5.QtGui import QDesktopServices
-    from PyQt5.QtNetwork import QNetworkAccessManager
-
     from .backend.network import download
     from .backend.server import InstallationProgress
+    from .qt.core import QUrl
+    from .qt.gui import QDesktopServices
+    from .qt.network import QNetworkAccessManager
 
     if not (is_windows or is_macos):
         raise RuntimeError("Eagle is available for Windows and macOS.")

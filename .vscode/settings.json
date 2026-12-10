@@ -1,6 +1,7 @@
 {
   "editor.formatOnSave": true,
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "python.analysis.extraPaths": ["${workspaceFolder}", "${workspaceFolder}/scripts/typeshed"],
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff"
   },

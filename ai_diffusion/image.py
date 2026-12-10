@@ -8,8 +8,10 @@ from math import sqrt
 from pathlib import Path
 from typing import NamedTuple, SupportsIndex
 
-from PyQt5.QtCore import QBuffer, QByteArray, QFile, QIODevice, QRect, QSize, Qt
-from PyQt5.QtGui import (
+from .platform_tools import is_linux
+from .qt import qt6
+from .qt.core import QBuffer, QByteArray, QFile, QIODevice, QRect, QSize, Qt
+from .qt.gui import (
     QColorSpace,
     QIcon,
     QImage,
@@ -24,8 +26,6 @@ from PyQt5.QtGui import (
     qRed,
     qRgba,
 )
-
-from .platform_tools import is_linux
 from .settings import ImageFileFormat, settings
 from .util import clamp, ensure
 from .util import client_logger as log
@@ -394,6 +394,9 @@ class Image:
         else:
             if not isinstance(data, QByteArray):
                 data = QByteArray(bytearray(data))
+            if qt6 and data.size() < 42 and data.startsWith(b"RIFF") and data.mid(8, 4) == b"WEBP":
+                # The Qt 6 WebP reader peeks at 42 bytes even for shorter valid lossless files.
+                data = QByteArray(data).append(b"\0" * (42 - data.size()))
             buffer = QBuffer(data)
             buffer.open(QBuffer.OpenModeFlag.ReadOnly)
         if format:
@@ -590,11 +593,11 @@ class Image:
             return buffer
         else:
             ptr = ensure(self._qimage.constBits(), "Accessing data of invalid image")
-            return QByteArray(ptr.asstring(self._qimage.byteCount()))
+            return QByteArray(ptr.asstring(self._qimage.sizeInBytes()))
 
     @property
     def size(self):  # in bytes
-        return self._qimage.byteCount()
+        return self._qimage.sizeInBytes()
 
     def to_array(self):
         import numpy as np
@@ -906,12 +909,8 @@ class ImageCollection:
             data = QByteArray(data)
 
         images = ImageCollection()
-        buffer = QBuffer(data)
-        buffer.open(QBuffer.OpenModeFlag.ReadOnly)
-        for offset in offsets:
-            buffer.seek(offset)
-            images.append(Image.from_bytes(buffer))
-        buffer.close()
+        for offset, end in zip(offsets, [*offsets[1:], data.size()]):
+            images.append(Image.from_bytes(data.mid(offset, end - offset)))
         return images
 
     def to_base64(self, format=ImageFileFormat.png):
@@ -989,7 +988,7 @@ class Mask:
     def to_image(self, extent: Extent | None = None):
         if extent is None:
             return Image(self.image)
-        img = QImage(extent.width, extent.height, QImage.Format_Grayscale8)
+        img = QImage(extent.width, extent.height, QImage.Format.Format_Grayscale8)
         img.fill(0)
         painter = QPainter(img)
         painter.drawImage(self.bounds.x, self.bounds.y, self.image)

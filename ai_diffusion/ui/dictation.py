@@ -1,9 +1,10 @@
-from PyQt5.QtCore import QEvent, Qt
-from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
-from PyQt5.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QToolButton, QWidget
+from weakref import finalize
 
 from ..backend.dictation import dictation, supported
 from ..localization import translate as _
+from ..qt.core import QEvent, Qt
+from ..qt.gui import QColor, QIcon, QPainter, QPen, QPixmap
+from ..qt.widgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QToolButton, QWidget
 from ..settings import settings
 
 
@@ -34,8 +35,8 @@ class DictationButton(QToolButton):
         dictation.recognized.connect(self._insert)
         settings.changed.connect(self._setting_changed)
         edit.installEventFilter(self)
-        token = self._token
-        self.destroyed.connect(lambda: dictation.cancel(token))
+        cleanup = finalize(self, dictation.cancel, self._token)
+        cleanup.atexit = False
         self._refresh()
 
     def cancel(self):

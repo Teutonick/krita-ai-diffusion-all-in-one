@@ -6,10 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PyQt5.QtCore import QProcess
-
 from ..image import Image
 from ..localization import translate as _
+from ..qt.core import QProcess
 from .wangp import WanGPClient
 
 video_extensions = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}

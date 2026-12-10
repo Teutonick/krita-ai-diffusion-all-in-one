@@ -2,9 +2,23 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt5.QtCore import QRect, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap
-from PyQt5.QtWidgets import (
+from .. import eventloop
+from ..backend import workflow
+from ..backend.client import CheckpointInfo
+from ..backend.lora_manager import (
+    LoraInfo,
+    arch_for_base_model,
+    fetch_checkpoints_pages,
+    fetch_model_preview_bytes,
+    style_family_for_base_model,
+)
+from ..backend.resources import Arch
+from ..files import FileFormat
+from ..localization import translate as _
+from ..model.root import root
+from ..qt.core import QRect, QSize, Qt, QTimer, pyqtSignal
+from ..qt.gui import QColor, QIcon, QPainter, QPixmap
+from ..qt.widgets import (
     QCheckBox,
     QComboBox,
     QHBoxLayout,
@@ -21,21 +35,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from .. import eventloop
-from ..backend import workflow
-from ..backend.client import CheckpointInfo
-from ..backend.lora_manager import (
-    LoraInfo,
-    arch_for_base_model,
-    fetch_checkpoints_pages,
-    fetch_model_preview_bytes,
-    style_family_for_base_model,
-)
-from ..backend.resources import Arch
-from ..files import FileFormat
-from ..localization import translate as _
-from ..model.root import root
 from ..settings import settings
 from ..style import Styles
 from ..util import ensure
@@ -594,7 +593,9 @@ class CheckpointBrowser(QWidget):
             self,
             _("Create Styles from Checkpoints"),
             _("Create {n} styles from template '{t}'?").format(n=len(items), t=template_name),
-            QMessageBox.Yes | QMessageBox.Cancel,
+            QMessageBox.StandardButton(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+            ),
         )
         if confirm != QMessageBox.StandardButton.Yes:
             return

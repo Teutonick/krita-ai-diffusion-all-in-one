@@ -5,8 +5,6 @@ from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
-from PyQt5.QtNetwork import QNetworkRequest
-from PyQt5.QtWidgets import QMessageBox
 
 from ai_diffusion import media_storage, util
 from ai_diffusion.backend import civitai
@@ -14,6 +12,8 @@ from ai_diffusion.backend.lora_manager import LoraInfo, fetch_model_preview_byte
 from ai_diffusion.backend.network import RequestManager
 from ai_diffusion.image import Extent, Image
 from ai_diffusion.prompt_library import PromptLibrary
+from ai_diffusion.qt.network import QNetworkRequest
+from ai_diffusion.qt.widgets import QMessageBox
 
 from .conftest import qtapp
 
@@ -142,21 +142,21 @@ def test_prompt_thumbnail_is_ram_only(tmp_path: Path):
 
 def test_network_requests_never_use_or_save_disk_cache():
     request = RequestManager()._prepare_request("https://example.com/preview.png")
-    assert request.attribute(QNetworkRequest.CacheSaveControlAttribute) is False
+    assert request.attribute(QNetworkRequest.Attribute.CacheSaveControlAttribute) is False
     assert (
-        request.attribute(QNetworkRequest.CacheLoadControlAttribute)
-        == QNetworkRequest.AlwaysNetwork
+        request.attribute(QNetworkRequest.Attribute.CacheLoadControlAttribute)
+        == QNetworkRequest.CacheLoadControl.AlwaysNetwork
     )
 
 
 def test_external_server_is_denied_without_explicit_acceptance(media, monkeypatch):
-    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.No)
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No)
     with pytest.raises(util.PluginError, match="not approved"):
         media.require_external_acceptance("http://external-server")
 
 
 def test_custom_workflow_is_denied_without_explicit_acceptance(media, monkeypatch):
-    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.No)
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No)
     with pytest.raises(util.PluginError, match="not approved"):
         media.require_workflow_acceptance({"1": {"class_type": "SaveImage"}})
 

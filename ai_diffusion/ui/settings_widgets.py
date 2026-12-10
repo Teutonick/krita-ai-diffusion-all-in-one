@@ -3,7 +3,8 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any
 
-from PyQt5.QtCore import (
+from ..localization import translate as _
+from ..qt.core import (
     QAbstractItemModel,
     QCoreApplication,
     QEvent,
@@ -13,8 +14,8 @@ from PyQt5.QtCore import (
     Qt,
     pyqtSignal,
 )
-from PyQt5.QtGui import QFontMetrics, QIcon, QWheelEvent
-from PyQt5.QtWidgets import (
+from ..qt.gui import QFontMetrics, QIcon, QWheelEvent
+from ..qt.widgets import (
     QAbstractScrollArea,
     QCheckBox,
     QComboBox,
@@ -30,8 +31,6 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from ..localization import translate as _
 from ..settings import Setting, settings
 from .switch import SwitchWidget
 from .theme import add_header, icon
@@ -60,8 +59,8 @@ class ComboBoxWheelGuard(QObject):
                 viewport = parent.viewport()
                 if viewport is not None:
                     forwarded = QWheelEvent(
-                        QPointF(viewport.mapFromGlobal(event.globalPos())),
-                        event.globalPosF(),
+                        QPointF(viewport.mapFromGlobal(event.globalPosition().toPoint())),
+                        event.globalPosition(),
                         event.pixelDelta(),
                         event.angleDelta(),
                         event.buttons(),
@@ -121,7 +120,7 @@ class SettingWidget(QWidget):
         self._key_label = QLabel(f"<b>{setting.name}</b><br>{setting.desc}")
         self._key_label.setWordWrap(True)
         self._key_label.setMinimumWidth(0)
-        label_policy = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        label_policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         label_policy.setHeightForWidth(True)
         self._key_label.setSizePolicy(label_policy)
 
@@ -310,7 +309,7 @@ class SliderSetting(SettingWidget):
         self._slider.valueChanged.connect(self._change_value)
         self._label = QLabel(str(self._slider.value()), self)
         fm = QFontMetrics(self._label.font())
-        self._label.setMinimumWidth(fm.width("555 px"))
+        self._label.setMinimumWidth(fm.horizontalAdvance("555 px"))
         slider_layout.addWidget(self._slider)
         slider_layout.addWidget(self._label)
         self.set_widget(slider_widget)
@@ -498,7 +497,7 @@ class SettingsTab(QWidget):
         scroll = QScrollArea(self)
         scroll.setWidget(inner)
         scroll.setWidgetResizable(True)
-        scroll.setFrameStyle(QFrame.NoFrame)
+        scroll.setFrameStyle(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         frame_layout.addWidget(scroll)
 

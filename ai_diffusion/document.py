@@ -7,9 +7,10 @@ from weakref import WeakValueDictionary
 
 import krita
 from krita import Krita
-from PyQt5.QtCore import QByteArray, QObject, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QImage
-from PyQt5.QtWidgets import QAction
+
+from ai_diffusion.qt.core import QByteArray, QObject, Qt, QTimer, pyqtSignal
+from ai_diffusion.qt.gui import QImage
+from ai_diffusion.qt.widgets import QAction
 
 from . import eventloop
 from .image import Bounds, Extent, Image, Mask
@@ -164,7 +165,11 @@ class KritaDocument(Document):
 
     @classmethod
     def active(cls):
-        if doc := Krita.instance().activeDocument():
+        return cls.from_document(Krita.instance().activeDocument())
+
+    @classmethod
+    def from_document(cls, doc: krita.Document | None):
+        if doc is not None:
             if doc.activeNode() is None:
                 return None
             all_docs = acquire_elements(Krita.instance().documents())
@@ -409,10 +414,7 @@ class PoseLayers:
         doc = KritaDocument.active_instance()
         if not doc or not doc.is_valid:
             return
-        try:
-            layer = doc.layers.active
-        except Exception:
-            return
+        layer = doc.layers.get_active()
         if not layer or layer.type is not LayerType.vector:
             return
 

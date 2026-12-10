@@ -3,13 +3,10 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from enum import Enum
 from time import time
 from typing import Any
-
-from PyQt5.QtCore import QByteArray, QObject
-from PyQt5.QtGui import QImageReader
-from PyQt5.QtWidgets import QMessageBox
 
 from . import eventloop
 from .backend.api import FillMode, InpaintMode, WorkflowKind
@@ -21,6 +18,9 @@ from .model.jobs import Job, JobKind, JobParams, JobQueue
 from .model.model import DocumentModel, InpaintContext
 from .model.properties import deserialize, serialize
 from .model.region import Region, RootRegion
+from .qt.core import QByteArray, QObject
+from .qt.gui import QImageReader
+from .qt.widgets import QMessageBox
 from .settings import settings
 from .style import Style, Styles
 from .util import client_logger as log
@@ -108,6 +108,7 @@ class _HistoryResult:
     favorites: dict[int, bool] = field(default_factory=dict)
     ratings: dict[int, int] = field(default_factory=dict)
     eagle: dict[int, bool] = field(default_factory=dict)
+    timestamp: str = ""
 
     @staticmethod
     def from_dict(data: dict[str, Any]):
@@ -209,6 +210,11 @@ class ModelSync:
             return
         results = ImageCollection.from_bytes(images_bytes, item.offsets)
         job = model.jobs.add_job(Job(item.id, item.kind, item.params))
+        if item.timestamp:
+            try:
+                job.timestamp = datetime.fromisoformat(item.timestamp)
+            except ValueError:
+                log.warning(f"Invalid timestamp for history result {item.id}")
         job.in_use = item.in_use
         job.favorites = item.favorites
         job.ratings = item.ratings
@@ -304,6 +310,7 @@ class ModelSync:
                 job.favorites,
                 job.ratings,
                 job.eagle,
+                job.timestamp.isoformat(),
             )
         )
         self._memory_used[slot] = image_data.size()
@@ -347,8 +354,13 @@ class ModelSync:
         used = self.memory_used
         # Never prune the newest result: one larger than the whole limit (eg. a DLSS5
         # result of a huge canvas) would otherwise wipe all stored history, itself included.
-        while used > limit and len(self._history) > 1:
-            slot = self._history.pop(0).slot
+        for item in self._history[:-1]:
+            if used <= limit:
+                break
+            if any(item.favorites.values()):
+                continue
+            self._history.remove(item)
+            slot = item.slot
             self._model.document.remove_annotation(f"result{slot}.webp")
             used -= self._memory_used.pop(slot, 0)
 

@@ -8,8 +8,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from PyQt5.QtCore import QBuffer, QByteArray, QFile, QUrl
-from PyQt5.QtNetwork import (
+from ..localization import translate as _
+from ..qt.core import QBuffer, QByteArray, QFile, QIODevice, QUrl
+from ..qt.network import (
     QHttpMultiPart,
     QHttpPart,
     QNetworkAccessManager,
@@ -17,8 +18,6 @@ from PyQt5.QtNetwork import (
     QNetworkRequest,
     QSslError,
 )
-
-from ..localization import translate as _
 from ..util import client_logger as log
 
 
@@ -105,10 +104,14 @@ class RequestManager:
     def _prepare_request(self, url: str, timeout: float | None = None, bearer: str | None = None):
         request = QNetworkRequest(QUrl(url))
         request.setAttribute(
-            QNetworkRequest.CacheLoadControlAttribute, QNetworkRequest.AlwaysNetwork
+            QNetworkRequest.Attribute.CacheLoadControlAttribute,
+            QNetworkRequest.CacheLoadControl.AlwaysNetwork,
         )
-        request.setAttribute(QNetworkRequest.CacheSaveControlAttribute, False)
-        request.setAttribute(QNetworkRequest.FollowRedirectsAttribute, True)
+        request.setAttribute(QNetworkRequest.Attribute.CacheSaveControlAttribute, False)
+        request.setAttribute(
+            QNetworkRequest.Attribute.RedirectPolicyAttribute,
+            QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
+        )
         bearer_token = bearer or self._bearer_token
         if bearer_token:
             request.setRawHeader(b"Authorization", f"Bearer {bearer_token}".encode())
@@ -134,7 +137,8 @@ class RequestManager:
         request = self._prepare_request(url, timeout, bearer)
         if not follow_redirects:
             request.setAttribute(
-                QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.ManualRedirectPolicy
+                QNetworkRequest.Attribute.RedirectPolicyAttribute,
+                QNetworkRequest.RedirectPolicy.ManualRedirectPolicy,
             )
         for key, value in headers or ():
             request.setRawHeader(key.encode(), value.encode())
@@ -216,7 +220,10 @@ class RequestManager:
         assert isinstance(data, QByteArray)
 
         request = QNetworkRequest(QUrl(url))
-        request.setAttribute(QNetworkRequest.Attribute.FollowRedirectsAttribute, True)
+        request.setAttribute(
+            QNetworkRequest.Attribute.RedirectPolicyAttribute,
+            QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
+        )
         if sha256:
             request.setRawHeader(b"x-amz-checksum-sha256", sha256.encode("utf-8"))
         request.setHeader(
@@ -364,13 +371,16 @@ def _write_file_chunks(file: QFile, reply: QNetworkReply):
 
 async def _try_download(network: QNetworkAccessManager, url: str, path: Path):
     out_file = QFile(str(path) + ".part")
-    if not out_file.open(QFile.ReadWrite | QFile.Append):  # type: ignore
+    if not out_file.open(QIODevice.OpenModeFlag.ReadWrite | QIODevice.OpenModeFlag.Append):  # type: ignore
         raise RuntimeError(
             _("Error during download: could not open {path} for writing", path=out_file.fileName())
         )
 
     request = QNetworkRequest(QUrl(_map_host(url)))
-    request.setAttribute(QNetworkRequest.FollowRedirectsAttribute, True)
+    request.setAttribute(
+        QNetworkRequest.Attribute.RedirectPolicyAttribute,
+        QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
+    )
     if out_file.size() > 0:
         log.info(f"Found {path}.part, resuming download from {out_file.size()} bytes")
         request.setRawHeader(b"Range", f"bytes={out_file.size()}-".encode())
@@ -394,7 +404,7 @@ async def _try_download(network: QNetworkAccessManager, url: str, path: Path):
             return  # operation was cancelled, discard result
         if reply.error() == QNetworkReply.NetworkError.NoError:  # type: ignore (bug in PyQt5-stubs)
             finished_future.set_result(path)
-        elif reply.attribute(QNetworkRequest.HttpStatusCodeAttribute) == 416:
+        elif reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute) == 416:
             # 416 = Range Not Satisfiable
             finished_future.set_exception(NetworkError(416, "Resume not supported", url))
         else:
