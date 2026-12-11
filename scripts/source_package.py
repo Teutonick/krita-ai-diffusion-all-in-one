@@ -56,6 +56,8 @@ def allowed(path: Path):
     if len(path.parts) == 1:
         return path.name in root_files
     if path.as_posix() in {
+        "docs/package.json",
+        "docs/package-lock.json",
         "docs/MINIMAX-H3-IMAGE.md",
         "docs/make-povs-experiment.md",
         "docs/screenshots/make-povs.webp",

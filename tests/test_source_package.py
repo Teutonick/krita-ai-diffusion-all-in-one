@@ -58,11 +58,18 @@ def test_extracted_source_rebuilds_without_git(tmp_path: Path):
 def test_git_source_excludes_local_artifacts(tmp_path: Path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / ".gitignore").write_text("ai_diffusion/local_settings.json\n")
-    included = ["ai_diffusion/__init__.py", "custom_workflows/example.json"]
+    included = [
+        "ai_diffusion/__init__.py",
+        "custom_workflows/example.json",
+        "docs/package-lock.json",
+        "docs/package.json",
+    ]
     excluded = [
         "ai_diffusion/local_settings.json",
         "ai_diffusion/model.GGUF",
         "custom_workflows/example.json~",
+        "docs/node_modules/local.txt",
+        "docs/dist/local.txt",
         "scripts/downloads/local.txt",
         "tests/results/local.txt",
     ]

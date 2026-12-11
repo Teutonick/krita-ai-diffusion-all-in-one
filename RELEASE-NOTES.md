@@ -1,4 +1,9 @@
-# 1.53.0-all-in-one.202 — krita-ai-diffusion-all-in-one
+# 1.53.0-all-in-one.203 — krita-ai-diffusion-all-in-one
+
+- Includes the Krita 5 and 6 compatibility updates, the AI Live Preview docker, and the fixes for history selection and prompt shortcuts.
+- Updates the documentation site's `css-what` dependency to resolve three Dependabot alerts.
+
+## 1.53.0-all-in-one.202
 
 - Fixed prompt editing with the Up and Down arrow keys on Krita 6, including Ctrl+Up and Ctrl+Down for changing attention weights.
 

@@ -4,7 +4,8 @@
 
 **Generate and edit with Krea 2, MOSS Image, and MiniMax H3 Image in Krita.**
 
-[![Version](https://img.shields.io/badge/build-1.53.0--all--in--one.65-blue)](https://github.com/Teutonick/krita-ai-diffusion-all-in-one/releases)
+Supports Krita 5.x and 6.x.
+
 [![Code license](https://img.shields.io/badge/plugin_code-GPLv3-green)](LICENSE)
 [![Status](https://img.shields.io/badge/status-unofficial_fork-orange)](#credits)
 
@@ -93,7 +94,7 @@ See the [security update report](SECURITY-UPDATE.md) for fixes and validation li
 
 ## Install once, choose your components
 
-1. Download `krita_ai_diffusion-1.53.0-all-in-one.65.zip` from this fork’s release assets when published, or use the locally built archive.
+1. Download the installable plugin ZIP from this fork’s [Releases](https://github.com/Teutonick/krita-ai-diffusion-all-in-one/releases), or use a locally built archive.
 2. In Krita, choose **Tools → Scripts → Import Python Plugin from File**.
 3. Restart Krita and enable the plugin if prompted.
 4. Open **Managed Server → Models**, expand a model family, and select the variants to install. Managed Server adds missing dependencies. Selecting either Krea 2 Edit model also installs its ComfyUI nodes.
