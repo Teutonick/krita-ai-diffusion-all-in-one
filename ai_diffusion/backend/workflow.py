@@ -163,6 +163,8 @@ def load_checkpoint_with_lora(
             case Arch.chroma:
                 clip = w.load_clip(te["t5"], type="chroma")
                 clip = w.t5_tokenizer_options(clip, min_padding=1, min_length=0)
+            case Arch.qwen2:
+                clip = w.load_clip(te["qwen_3vl_8b"], type="qwen_image")
             case Arch.qwen | Arch.qwen_e | Arch.qwen_e_p | Arch.qwen_l:
                 clip = w.load_clip(te["qwen"], type="qwen_image")
             case Arch.anima:
@@ -536,10 +538,25 @@ def encode_prompt(
     regions: Output | None,
     image: Output | None = None,
     extent: Extent | None = None,
+    vae: Output | None = None,
 ):
     ref_images = [image] if image is not None else []
     control_images = [c.image.load(w) for c in cond.all_control if c.mode.is_ip_adapter]
     ref_images += control_images
+
+    if clip.arch is Arch.qwen2:
+        assert vae is not None
+        text = cond.positive.text
+        if text and cond.style_prompt:
+            text = merge_prompt(text, cond.style_prompt, cond.positive.language)
+        neg = cond.negative
+        return w.text_encode_qwen2(
+            clip.model,
+            vae,
+            ref_images if cond.edit_reference else control_images,
+            w.translate(text) if text and cond.positive.language else text,
+            (w.translate(neg.text) if neg.text and neg.language else neg.text) if neg else "",
+        )
 
     if clip.magic is not None and cond.positive.text.strip():
         text = merge_prompt(cond.positive.text, cond.style_prompt, cond.language)
@@ -960,7 +977,7 @@ def scale_refine_and_decode(
     latent = vae_encode(w, vae, upscale, tiled_vae)
     params = _sampler_params(sampling, extent.desired, strength=0.4)
 
-    prompt = encode_prompt(w, cond, clip, regions)
+    prompt = encode_prompt(w, cond, clip, regions, vae=vae)
     model, prompt = apply_control(w, model, prompt, cond.all_control, extent.desired, vae, models)
     if arch is Arch.krea2:
         model = apply_krea2_edit_patch(w, model, upscale, latent, cond, vae, latent, tiled_vae)
@@ -1007,7 +1024,7 @@ def generate(
             cond.positive = TextPrompt(layout, "")
             cond.style_prompt = ""
     latent = w.empty_latent_image(extent.initial, models.arch, misc.batch_count)
-    prompt = encode_prompt(w, cond, clip, regions, extent=extent.initial)
+    prompt = encode_prompt(w, cond, clip, regions, extent=extent.initial, vae=vae)
     model, prompt = apply_control(w, model, prompt, cond.all_control, extent.initial, vae, models)
     if models.arch is Arch.krea2:
         model = apply_krea2_edit_patch(
@@ -1092,6 +1109,8 @@ def detect_inpaint(
         case InpaintMode.fill | InpaintMode.expand, Arch.flux2_4b, True:
             result.fill = FillMode.green
             result.use_inpaint_model = True
+        case InpaintMode.fill | InpaintMode.expand, Arch.qwen2, True:
+            result.fill = FillMode.green
         case _, _, True:
             result.fill = FillMode.none
 
@@ -1159,7 +1178,7 @@ def inpaint(
     )
     initial_bounds = extent.convert(target_bounds, "target", "initial")
 
-    in_image = w.load_image(ensure(images.initial_image))
+    in_image = w.load_image(ensure(images.initial_image), alpha=models.arch is Arch.qwen2)
     in_image = scale_to_initial(extent, w, in_image, models)
     in_mask = w.load_mask(ensure(images.hires_mask))
     inpaint_mask = apply_grow_feather(w, in_mask, params)
@@ -1191,7 +1210,13 @@ def inpaint(
     model = apply_ip_adapter(w, model, cond_base.control, models)
     model = apply_regional_ip_adapter(w, model, cond_base.regions, extent.initial, models)
     prompt = encode_prompt(
-        w, cond_base, clip, regions, in_image if clip.magic is not None else None, extent.initial
+        w,
+        cond_base,
+        clip,
+        regions,
+        in_image if clip.magic is not None or clip.arch is Arch.qwen2 else None,
+        extent.initial,
+        vae,
     )
     model, prompt = apply_control(
         w, model, prompt, cond_base.all_control, extent.initial, vae, models
@@ -1256,8 +1281,9 @@ def inpaint(
             cond_upscale,
             clip,
             regions,
-            in_image if clip.magic is not None else None,
+            in_image if clip.magic is not None or clip.arch is Arch.qwen2 else None,
             upscale_extent.desired,
+            vae,
         )
 
         if params.use_inpaint_model and models.control.find(ControlMode.inpaint) is not None:
@@ -1312,7 +1338,7 @@ def refine(
     model = apply_ip_adapter(w, model, cond.control, models)
     model, regions = apply_attention_mask(w, model, cond, clip, extent.initial)
     model = apply_regional_ip_adapter(w, model, cond.regions, extent.initial, models)
-    in_image = w.load_image(image)
+    in_image = w.load_image(image, alpha=models.arch is Arch.qwen2)
     in_image = scale_to_initial(extent, w, in_image, models)
     latent = vae_encode(w, vae, in_image, checkpoint.tiled_vae)
     is_ideogram_edit = models.arch is Arch.ideogram46 and cond.edit_reference
@@ -1321,7 +1347,7 @@ def refine(
     else:
         latent_batch = w.batch_latent(latent, misc.batch_count)
     latent_batch = setup_latent_layers(w, latent_batch, extent.desired, misc.layer_count)
-    prompt = encode_prompt(w, cond, clip, regions, in_image, extent.initial)
+    prompt = encode_prompt(w, cond, clip, regions, in_image, extent.initial, vae)
     model, prompt = apply_control(w, model, prompt, cond.all_control, extent.desired, vae, models)
     if models.arch is Arch.krea2:
         model = apply_krea2_edit_patch(
@@ -1370,13 +1396,13 @@ def refine_region(
     model, regions = apply_attention_mask(w, model, cond, clip, extent.initial)
     model = apply_regional_ip_adapter(w, model, cond.regions, extent.initial, models)
 
-    in_image = w.load_image(ensure(images.initial_image))
+    in_image = w.load_image(ensure(images.initial_image), alpha=models.arch is Arch.qwen2)
     in_image = scale_to_initial(extent, w, in_image, models)
     in_mask = w.load_mask(ensure(images.hires_mask))
     in_mask = apply_grow_feather(w, in_mask, inpaint)
     initial_mask = scale_to_initial(extent, w, in_mask, models, is_mask=True)
 
-    prompt = encode_prompt(w, cond, clip, regions, in_image, extent.initial)
+    prompt = encode_prompt(w, cond, clip, regions, in_image, extent.initial, vae)
 
     if inpaint.use_inpaint_model and models.control.find(ControlMode.inpaint) is not None:
         cond.control.append(inpaint_control(in_image, initial_mask, models.arch))
@@ -1709,7 +1735,7 @@ def upscale_tiled(
     model, clip, vae = load_checkpoint_with_lora(w, checkpoint, models.all)
     model = apply_ip_adapter(w, model, cond.control, models)
 
-    in_image = w.load_image(image)
+    in_image = w.load_image(image, alpha=models.arch is Arch.qwen2)
     if upscale.model:
         upscale_model = w.load_upscale_model(upscale.model)
         upscaled = w.upscale_image(upscale_model, in_image)
@@ -1748,7 +1774,7 @@ def upscale_tiled(
         tile_cond.regions = [r for r in regions if r is not None]
         tile_model, regions = apply_attention_mask(w, model, tile_cond, clip)
         tile_model = apply_regional_ip_adapter(w, tile_model, tile_cond.regions, no_reshape, models)
-        prompt = encode_prompt(w, tile_cond, clip, regions)
+        prompt = encode_prompt(w, tile_cond, clip, regions, vae=vae)
 
         control = [tiled_control(c, i) for c in tile_cond.all_control]
         tile_model, prompt = apply_control(w, tile_model, prompt, control, no_reshape, vae, models)
@@ -1894,7 +1920,7 @@ def build_instructions(cond: ConditioningInput, arch: Arch, inpaint: InpaintMode
 
     if not cond.edit_reference and arch.supports_edit:
         match inpaint, arch:
-            case InpaintMode.fill | InpaintMode.expand, Arch.flux2_4b:
+            case InpaintMode.fill | InpaintMode.expand, Arch.flux2_4b | Arch.qwen2:
                 instructions += "Fill the green spaces according to the image.\n"
             case InpaintMode.expand, Arch.flux2_9b:
                 instructions += "Expand the image to fill the empty canvas.\n"
@@ -1910,6 +1936,8 @@ def build_instructions(cond: ConditioningInput, arch: Arch, inpaint: InpaintMode
     offset = 1 + int(cond.edit_reference) + int(arch is Arch.krea2 and cond.pose_guide is not None)
     for i, control in enumerate(cond.control):
         if instruction := _control_instructions.get(control.mode):
+            if arch is Arch.qwen2:
+                instruction = instruction.replace("image {}", "<image{}>")
             if arch is Arch.minimax_h3_image:
                 instruction = instruction.replace("image {}", "<Picture {}>")
             instructions += instruction.format(offset + i) + "\n"
@@ -1975,6 +2003,7 @@ def prepare_prompts(
         Arch.flux2_4b: "image {}",
         Arch.flux2_9b: "image {}",
         Arch.qwen_e_p: "Picture {}",
+        Arch.qwen2: "<image{}>",
         Arch.krea2: "image {}",
         Arch.ideogram46: "image {}",
         Arch.minimax_h3_image: "<Picture {}>",
@@ -1990,7 +2019,7 @@ def prepare_prompts(
         extra_loras = [lora for lora in extra_loras if not _is_krea_edit_lora(lora.name)]
     cond.positive = replace_layers(cond.positive, ref_layers, layer_replace)
     cond.positive += _collect_lora_triggers(models.loras, files)
-    if arch.is_flux2 or arch is Arch.krea2:
+    if arch.is_flux2 or arch in (Arch.krea2, Arch.qwen2):
         cond.positive = build_instructions(cond, arch, inpaint)
     elif arch is Arch.minimax_h3_image:
         cond.positive = build_instructions(cond, arch, None)

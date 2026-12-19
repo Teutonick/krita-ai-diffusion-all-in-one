@@ -1,4 +1,18 @@
-# 1.53.0-all-in-one.203 — krita-ai-diffusion-all-in-one
+# 2.0-all-in-one.210 — krita-ai-diffusion-all-in-one
+
+- Removed the Results strip and its checkbox. History retains search, ratings, favorites and docking.
+- The fork now uses a two-part prefix. Install this ZIP manually when upgrading from .209 or earlier. Future updates recognize both formats.
+
+## 2.0.1-all-in-one.209 — krita-ai-diffusion-all-in-one
+
+- Added Context Preview for selections and regions, an optional result reel, and detachable history with the existing search, ratings and favorites.
+- Added experimental Qwen Image 2.1 and Turbo workflows, including alpha input and the fixed Turbo schedule. RealPLKSR 2x and 4x are available alongside the existing upscalers.
+- Added control thumbnails and Shift+Generate for ten jobs. Improved large seed handling, edit style switching and warnings for unsupported regional prompts.
+- Managed upgrades fetch missing shared model files. Krea 2 skips two-pass generation.
+- The fork now uses the 2.0.1 version prefix and continues its own build numbering. This change keeps the existing All-in-One interface and managed server version. Upstream features are ported individually.
+- Fixed oversized prompt fields pushing controls off screen in Krita 5 and 6. Both fields can now shrink to fit the dock even when their saved heights are large.
+
+## 1.53.0-all-in-one.203
 
 - Includes the Krita 5 and 6 compatibility updates, the AI Live Preview docker, and the fixes for history selection and prompt shortcuts.
 - Updates the documentation site's `css-what` dependency to resolve three Dependabot alerts.

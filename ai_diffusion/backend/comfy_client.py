@@ -666,6 +666,9 @@ class ComfyClient(Client):
         await self._post("interrupt", {})
 
     async def cancel_preview(self, job_id: str):
+        await self.cancel_job(job_id, preview=True)
+
+    async def cancel_job(self, job_id: str, *, preview=False):
         if any(job.id == job_id for job in self._queue) or (
             self._held_job is not None and self._held_job.id == job_id
         ):
@@ -681,7 +684,16 @@ class ComfyClient(Client):
         except NetworkError as error:
             if error.status not in (404, 405):
                 raise
-            return  # Older servers finish the stale preview before a replacement is queued.
+            if not preview:
+                if self._active_job is not None and self._active_job.id == job_id:
+                    await self.interrupt()
+                elif (
+                    waiting is not None
+                    and waiting.id == job_id
+                    and self._waiting_job.peek() is waiting
+                ):
+                    await self.cancel([job_id])
+            return
         if result.get("cancelled") and waiting is not None and waiting.id == job_id:
             if self._waiting_job.peek() is waiting:
                 self._waiting_job.clear()
@@ -998,6 +1010,8 @@ class ComfyClient(Client):
             and "MiniMaxH3ImageConditioning" not in models.node_inputs
         ):
             missing.append(ResourceId(ResourceKind.node, sdver, "MiniMaxH3ImageConditioning"))
+        if sdver is Arch.qwen2 and "TextEncodeQwenImage21" not in models.node_inputs:
+            missing.append(ResourceId(ResourceKind.node, sdver, "TextEncodeQwenImage21"))
         if sdver is Arch.ideogram46 and not models.supports_ideogram46:
             missing.append(ResourceId(ResourceKind.node, sdver, "Ideogram4Scheduler"))
         if len(missing) > 0:
@@ -1173,7 +1187,15 @@ def _find_upscalers(model_list: Sequence[str]):
         resource_id(kind, Arch.all, name): _find_model(model_list, kind, Arch.all, name)
         for name in UpscalerName
     }
+    for factor, preferred in [(2, UpscalerName.plksr_2x), (4, UpscalerName.plksr_4x)]:
+        if found := models[resource_id(kind, Arch.all, preferred)]:
+            models[resource_id(kind, Arch.all, UpscalerName.fast_x(factor))] = found
+            if factor == 4:
+                models[resource_id(kind, Arch.all, UpscalerName.default)] = found
     default_id = resource_id(kind, Arch.all, UpscalerName.default)
+    fast3 = resource_id(kind, Arch.all, UpscalerName.fast_3x)
+    if not models[fast3]:
+        models[fast3] = models[resource_id(kind, Arch.all, UpscalerName.fast_4x)]
     if models[default_id] is None and len(model_list) > 0:
         models[default_id] = models[resource_id(kind, Arch.all, UpscalerName.fast_4x)]
     return models
@@ -1185,9 +1207,12 @@ def _find_loras(model_list: Sequence[str]):
 
 
 def _find_vae_models(model_list: Sequence[str]):
+    legacy = [name for name in model_list if "qwen_image_2.1_vae" not in name.lower()]
     kind = ResourceKind.vae
     return {
-        resource_id(kind, ver, "default"): _find_model(model_list, kind, ver, "default")
+        resource_id(kind, ver, "default"): _find_model(
+            model_list if ver is Arch.qwen2 else legacy, kind, ver, "default"
+        )
         for ver in Arch.list()
     }
 

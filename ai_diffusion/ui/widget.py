@@ -114,7 +114,6 @@ class SeedSpinBox(QDoubleSpinBox):
 
     @pyqtSlot()
     def update_seed(self):
-        # Read the full seed from the model because the signal carries a signed int.
         self.setValue(cast(DocumentModel, self.sender()).seed)
 
 
@@ -729,7 +728,7 @@ class TextPromptWidget(QPlainTextEdit):
         self._line_count = line_count
         self._is_negative = is_negative
 
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setTabChangesFocus(True)
@@ -844,7 +843,13 @@ class TextPromptWidget(QPlainTextEdit):
     def line_count(self, value: int):
         self._line_count = value
         fm = QFontMetrics(ensure(self.document()).defaultFont())
-        self.setFixedHeight(fm.lineSpacing() * value + 10)
+        # A saved prompt height must never become the minimum height of Krita's dock.
+        self.setMinimumHeight(fm.lineSpacing() + 10)
+        self.setMaximumHeight(fm.lineSpacing() * max(1, value) + 10)
+        self.updateGeometry()
+
+    def sizeHint(self) -> QSize:
+        return QSize(super().sizeHint().width(), self.maximumHeight())
 
     @property
     def is_negative(self):
@@ -1151,6 +1156,8 @@ def _get_width_dip(s: QPaintDevice):
 
 class GenerateButton(QPushButton):
     ctrl_clicked = pyqtSignal()
+    shift_clicked = pyqtSignal()
+    queue_ten_enabled = False
 
     def __init__(self, kind: JobKind, parent: QWidget):
         super().__init__(parent)
@@ -1190,6 +1197,17 @@ class GenerateButton(QPushButton):
             and bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
         ):
             self.ctrl_clicked.emit()
+            e.accept()
+            self.setDown(False)
+        elif (
+            e
+            and self.queue_ten_enabled
+            and self.isDown()
+            and self.rect().contains(e.pos())
+            and e.button() == Qt.MouseButton.LeftButton
+            and e.modifiers() == Qt.KeyboardModifier.ShiftModifier
+        ):
+            self.shift_clicked.emit()
             e.accept()
             self.setDown(False)
         else:

@@ -6,6 +6,14 @@
         "minimum_steps": 4,
         "cfg": 7.0
     },
+    "Qwen 2.1 Turbo - Euler": {
+        "sampler": "euler",
+        "scheduler": "qwen21_turbo",
+        "steps": 8,
+        "fixed_step_count": true,
+        "minimum_steps": 0,
+        "cfg": 1.0
+    },
     "Alternative - Euler A": {
         "sampler": "euler_ancestral",
         "scheduler": "normal",
@@ -31,14 +39,14 @@
         "sampler": "euler",
         "scheduler": "beta",
         "steps": 20,
-        "minimum_steps": 4,
+        "minimum_steps": 2,
         "cfg": 5.5
     },
     "RES multistep simple": {
         "sampler": "res_multistep",
         "scheduler": "simple",
         "steps": 20,
-        "minimum_steps": 3,
+        "minimum_steps": 2,
         "cfg": 4.0
     },
     "Turbo/Lightning Merge - DPM++ SDE": {
@@ -92,7 +100,7 @@
         "sampler": "euler",
         "scheduler": "simple",
         "steps": 20,
-        "minimum_steps": 4,
+        "minimum_steps": 2,
         "cfg": 1.0
     },
     "Flux - Turbo": {

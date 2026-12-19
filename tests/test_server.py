@@ -105,6 +105,7 @@ async def test_upgrade_preserves_models_before_installing_components(tmp_path, m
     monkeypatch.setattr(managed, "check_install", lambda: None)
 
     async def install(callback, *, preserve_data):
+        managed.comfy_dir = comfy
         models.mkdir(parents=True)
         (models / "placeholder").touch()
         preserve_data()
@@ -113,6 +114,14 @@ async def test_upgrade_preserves_models_before_installing_components(tmp_path, m
         if fail:
             raise RuntimeError("component failure")
 
+    required = next(m.id.string for m in resources.required_models if m.arch is resources.Arch.all)
+    managed.missing_resources = [required, resources.default_checkpoints[0].id.string]
+    downloads = []
+
+    async def download(packages, callback):
+        downloads.extend(packages)
+
+    monkeypatch.setattr(managed, "download", download)
     monkeypatch.setattr(managed, "install", install)
     backup = tmp_path / f"upgrade-{resources.version}"
     if fail:
@@ -124,6 +133,7 @@ async def test_upgrade_preserves_models_before_installing_components(tmp_path, m
         await managed.upgrade(lambda _: None)
         assert managed._version_file.read_text().startswith(resources.version)
         assert (backup / "ComfyUI").is_dir()
+    assert downloads == ([] if fail else [required])
     assert (models / "existing.safetensors").read_bytes() == b"existing model"
     assert (models / "component.ckpt").read_bytes() == b"component data"
     assert (backup / "new-defaults/models/placeholder").is_file()

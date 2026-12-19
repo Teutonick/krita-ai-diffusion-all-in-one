@@ -10,7 +10,8 @@ from ai_diffusion.image import Bounds
 from ai_diffusion.model.jobs import JobParams
 from ai_diffusion.qt.core import QEvent, QRect, QSize, Qt
 from ai_diffusion.qt.gui import QKeyEvent, QTextCursor
-from ai_diffusion.qt.widgets import QApplication, QPushButton, QWidget
+from ai_diffusion.qt.widgets import QApplication, QPushButton, QVBoxLayout, QWidget
+from ai_diffusion.ui.dictation import dictation_row
 from ai_diffusion.ui.generation import GenerationWidget, HistoryWidget
 from ai_diffusion.ui.region import InstructionDialog
 from ai_diffusion.ui.widget import TextPromptWidget
@@ -84,6 +85,35 @@ def test_instruction_dialog_focuses_input():
     assert dialog._edit.textCursor().selectedText() == "previous instruction"
     dialog.close()
     parent.close()
+
+
+def test_large_prompt_heights_fit_dock(monkeypatch):
+    from ai_diffusion.model.root import root
+
+    if not isinstance(QApplication.instance(), QApplication):
+        pytest.skip("Requires QApplication")
+    monkeypatch.setattr(
+        root, "_files", FileLibrary(FileCollection(), FileCollection()), raising=False
+    )
+    dock = QWidget()
+    layout = QVBoxLayout(dock)
+    editors = [TextPromptWidget(40, negative, dock) for negative in (False, True)]
+    for editor in editors:
+        editor.is_resizable = True
+        layout.addWidget(dictation_row(editor)[0])
+    button = QPushButton("Generate")
+    layout.addWidget(button)
+    dock.resize(500, 360)
+    dock.show()
+    QApplication.processEvents()
+    assert dock.height() == 360
+    assert button.geometry().bottom() < dock.height()
+    for editor in editors:
+        assert editor.minimumHeight() <= editor.height() < editor.maximumHeight()
+        editor.line_count = 2
+    QApplication.processEvents()
+    assert all(editor.height() == editor.maximumHeight() for editor in editors)
+    dock.close()
 
 
 def test_prompt_undo_preserves_typing_and_programmatic_replacements(monkeypatch):

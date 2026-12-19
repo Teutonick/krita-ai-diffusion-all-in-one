@@ -138,6 +138,7 @@ class Job:
     id: str | None
     kind: JobKind
     state = JobState.queued
+    cancel_requested = False
     params: JobParams
     control: control.ControlLayer | None = None
     timestamp: datetime
@@ -259,7 +260,7 @@ class JobQueue(QObject):
 
     def notify_cancelled(self, job: Job):
         job.state = JobState.cancelled
-        if job.kind is not JobKind.live_generation:
+        if not job.cancel_requested and job.kind is not JobKind.live_generation:
             self._cancel_earlier_jobs(job)
         self.count_changed.emit()
 

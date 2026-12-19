@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from krita import Canvas, Krita, View
@@ -8,7 +9,7 @@ from ai_diffusion.model.jobs import JobParams
 from ai_diffusion.model.root import root
 from ai_diffusion.qt.core import QCoreApplication, QEvent, QPointF
 from ai_diffusion.qt.gui import QTransform
-from ai_diffusion.qt.widgets import QApplication
+from ai_diffusion.qt.widgets import QApplication, QMainWindow
 from ai_diffusion.settings import settings
 from ai_diffusion.ui.generation import GenerationWidget
 from ai_diffusion.ui.live import LiveWidget
@@ -25,6 +26,17 @@ def test_generation_and_movie_widgets_initialize(monkeypatch):
     monkeypatch.setattr(settings, "auto_update", False)
     root.init()
     generation = GenerationWidget()
+    window = QMainWindow()
+    native = SimpleNamespace(qwindow=lambda: window)
+    monkeypatch.setattr(Krita.instance(), "activeWindow", lambda: native, raising=False)
+    generation.history_search.setText("fox")
+    generation.detach.click()
+    dock = generation.history_dock
+    assert dock is not None and dock.widget() is generation.history_panel
+    dock.close()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert generation.history_panel.parent() is generation
+    assert generation.history_search.text() == "fox"
     movie = MoviePreview(generation)
     movie._select()
     movie.stop()

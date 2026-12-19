@@ -142,7 +142,7 @@ diffusion_multiple = 16
 
 
 def latent_multiple(arch: Arch):
-    return 32 if arch is Arch.ideogram46 else diffusion_multiple
+    return 32 if arch in (Arch.ideogram46, Arch.qwen2) else diffusion_multiple
 
 
 class CheckpointResolution(NamedTuple):
@@ -219,7 +219,12 @@ def prepare_diffusion_input(
         desired, arch, style, inpaint
     )
 
-    if downscale and max_scale < 0.9 and any(x > max_size for x in desired):
+    if (
+        downscale
+        and arch is not Arch.krea2
+        and max_scale < 0.9
+        and any(x > max_size for x in desired)
+    ):
         # Desired resolution is significantly larger than the maximum size. Do 2 passes:
         # first pass at checkpoint resolution, then upscale to desired resolution and refine.
         input = initial = (desired * max_scale).multiple_of(multiple)

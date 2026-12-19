@@ -857,6 +857,13 @@ class Server:
             self.check_install()
             raise
 
+        missing = [
+            m.id.string
+            for m in resources.required_models
+            if m.arch is Arch.all and m.id.string in self.missing_resources
+        ]
+        if missing and self.comfy_dir:
+            await self.download(missing, callback)
         info(
             f"Finished upgrade to {resources.version}. Previous server files are in {upgrade_dir}."
         )

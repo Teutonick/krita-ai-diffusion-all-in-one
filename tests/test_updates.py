@@ -6,7 +6,13 @@ from pathlib import Path
 import pytest
 from aiohttp import ClientSession
 
-from ai_diffusion.model.updates import AutoUpdate, UpdateState, fork_releases_url, fork_repo
+from ai_diffusion.model.updates import (
+    AutoUpdate,
+    UpdateState,
+    _version_key,
+    fork_releases_url,
+    fork_repo,
+)
 from ai_diffusion.platform_tools import ZipFile
 from ai_diffusion.qt.core import pyqtBoundSignal
 
@@ -133,7 +139,7 @@ async def test_reloaded_does_not_install_upstream_updates():
 @qtapp
 @pytest.mark.parametrize("corrupt", [False, True])
 async def test_fork_update(tmp_path: Path, monkeypatch, corrupt: bool):
-    version = "1.53.0-all-in-one.10"
+    version = "2.0-all-in-one.210"
     name = f"krita_ai_diffusion-{version}.zip"
     checksums = f"SHA256SUMS-{version}.txt"
     base = f"https://github.com/{fork_repo}/releases/download/v{version}"
@@ -153,9 +159,9 @@ async def test_fork_update(tmp_path: Path, monkeypatch, corrupt: bool):
             return [
                 {"tag_name": tag, "draft": False, "prerelease": prerelease, "assets": assets}
                 for tag, prerelease, assets in [
-                    ("1.53.0-all-in-one.9", False, []),
-                    ("v1.53.0-all-in-one.11", True, []),
-                    ("v1.54.0", False, []),
+                    ("2.0.1-all-in-one.209", False, []),
+                    ("v2.0-all-in-one.211", True, []),
+                    ("v2.0.1", False, []),
                     (f"v{version}", False, [{"name": name}, {"name": checksums}]),
                 ]
             ]
@@ -179,3 +185,10 @@ async def test_fork_update(tmp_path: Path, monkeypatch, corrupt: bool):
         assert updater.state is UpdateState.restart_required
         assert version in init.read_text()
         assert (tmp_path / "ai_diffusion.desktop").is_file()
+
+
+def test_fork_version_order():
+    assert _version_key("1.53.0-all-in-one.203") < _version_key("2.0.1-all-in-one.209")
+    assert _version_key("2.0.1-all-in-one.209") < _version_key("2.0-all-in-one.210")
+    assert _version_key("2.0-all-in-one.210") < _version_key("2.0-all-in-one.211")
+    assert not _version_key("2.0.1")

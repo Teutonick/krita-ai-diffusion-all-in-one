@@ -114,6 +114,7 @@ def build_source(root: Path, version: str, output_dir: Path | None = None):
         "snapshot": "Exact working-copy sources; file hashes are authoritative, including uncommitted changes.",
         "provenance": {
             "Acly/krita-ai-diffusion": "0217cd2197fcadbd70d7e63af25e29cc21cb7c8b",
+            "Acly/krita-ai-diffusion@v2.0.1 (selected changes)": "261981189a3e1433e21dc9b7e162f184c67b000a",
             "FatGuy84/krita-ai-reloaded": "08082efef6f2d4a90a80c32a90895a8c0e3f913d",
             "python-websockets/websockets": "624a36cc9c1ea1369971387d7bb23533b2797350",
         },

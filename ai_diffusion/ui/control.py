@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from ..backend.resources import ControlMode
+from ..image import Extent
 from ..localization import translate as _
 from ..model.control import ControlLayer, ControlLayerList
 from ..model.properties import Binding, bind, bind_combo, bind_toggle
 from ..model.root import root
 from ..qt.core import QMetaObject, QRegularExpression, Qt, pyqtSignal
-from ..qt.gui import QRegularExpressionValidator, QResizeEvent
+from ..qt.gui import QIcon, QPixmap, QRegularExpressionValidator, QResizeEvent
 from ..qt.widgets import (
     QCheckBox,
     QComboBox,
@@ -45,6 +46,9 @@ class ControlWidget(QWidget):
             icon = theme.icon(f"control-{mode.name}")
             self.mode_select.addItem(icon, mode.text, mode)
 
+        self.thumbnail = QToolButton(self)
+        self.thumbnail.setAutoRaise(True)
+        self.thumbnail.setToolTip(_("Show/hide advanced settings"))
         self.layer_select = QComboBox(self)
         self.layer_select.setMinimumContentsLength(20)
         self.layer_select.setSizeAdjustPolicy(combo_minimum_contents)
@@ -103,6 +107,9 @@ class ControlWidget(QWidget):
 
         bar_layout = QHBoxLayout()
         bar_layout.addWidget(self.mode_select)
+        self.thumbnail.clicked.connect(self.expand_button.click)
+        self.layer_select.currentIndexChanged.connect(self._update_thumbnail)
+        bar_layout.addWidget(self.thumbnail)
         bar_layout.addWidget(self.layer_select, 3)
         bar_layout.addWidget(self.name_edit, 1)
         bar_layout.addWidget(self.generate_tool_button)
@@ -237,6 +244,15 @@ class ControlWidget(QWidget):
             elif index >= 0:
                 self.layer_select.setCurrentIndex(index)
 
+        self._update_thumbnail()
+
+    def _update_thumbnail(self):
+        uid = self.layer_select.currentData()
+        layer = root.active_model.layers.find(uid) if uid else None
+        self.thumbnail.setIcon(
+            QIcon(QPixmap.fromImage(layer.thumbnail(Extent(48, 48)))) if layer else QIcon()
+        )
+
     def remove(self):
         assert self._control_list is not None
         self._control_list.remove(self._control)
@@ -256,6 +272,8 @@ class ControlWidget(QWidget):
 
         def controls():
             self.layer_select.setVisible(self._control.is_supported)
+            self.thumbnail.setVisible(self._control.is_supported)
+            self.thumbnail.setEnabled(not is_edit)
             self.name_edit.setVisible(
                 self._control.is_supported and is_edit and self._control.mode.is_ip_adapter
             )

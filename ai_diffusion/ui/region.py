@@ -680,9 +680,7 @@ class ActiveRegionWidget(QFrame):
         new_height = y_pos - 5
         fm = QFontMetrics(ensure(widget.document()).defaultFont())
         new_line_count = round(new_height / fm.lineSpacing())
-        if 1 <= new_line_count <= theme.prompt_max_line_count:
-            return new_line_count
-        return None
+        return max(1, min(new_line_count, theme.prompt_max_line_count))
 
     def _create_enhance_menu(self):
         menu = theme.style_menu(QMenu(self))

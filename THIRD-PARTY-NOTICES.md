@@ -10,7 +10,7 @@ warranty notices remain applicable. No endorsement by the upstream authors is im
 
 | Source | Contribution | License / pinned source |
 | --- | --- | --- |
-| Acly and the Krita AI Diffusion contributors | Original plugin, managed server installer and upstream 1.53.0 | GPLv3; [0217cd2197fcadbd70d7e63af25e29cc21cb7c8b](https://github.com/Acly/krita-ai-diffusion/tree/0217cd2197fcadbd70d7e63af25e29cc21cb7c8b) |
+| Acly and the Krita AI Diffusion contributors | Original plugin, managed server installer and upstream 1.53.0 with selected [v2.0.1 changes](https://github.com/Acly/krita-ai-diffusion/tree/261981189a3e1433e21dc9b7e162f184c67b000a) | GPLv3; [0217cd2197fcadbd70d7e63af25e29cc21cb7c8b](https://github.com/Acly/krita-ai-diffusion/tree/0217cd2197fcadbd70d7e63af25e29cc21cb7c8b) |
 | FatGuy84 and the Krita AI Reloaded contributors | Visual browsers, prompt/batch tools, history/export changes, Krea custom workflows and other Reloaded additions | GPLv3; [08082efef6f2d4a90a80c32a90895a8c0e3f913d](https://github.com/FatGuy84/krita-ai-reloaded/tree/08082efef6f2d4a90a80c32a90895a8c0e3f913d) |
 | Teutonick | Combined integration, installation changes, media retention policy and subsequent fixes | GPLv3; exact modified sources accompany each release |
 | Aymeric Augustin and the websockets contributors | Bundled WebSocket library | BSD 3-Clause; its original LICENSE is retained in ai_diffusion/websockets/LICENSE; source revision 624a36cc9c1ea1369971387d7bb23533b2797350 |

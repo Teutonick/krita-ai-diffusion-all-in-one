@@ -131,6 +131,7 @@ class Arch(Enum):
     illu = "Illustrious"
     illu_v = "Illustrious v-prediction"
     chroma = "Chroma"
+    qwen2 = "Qwen 2.1"
     qwen = "Qwen"
     qwen_e = "Qwen Edit"
     qwen_e_p = "Qwen Edit Plus"
@@ -171,6 +172,8 @@ class Arch(Enum):
             return Arch.illu_v
         if string == "chroma":
             return Arch.chroma
+        if string == "qwen-image21" or (string == "unknown" and "qwen_image_2.1" in filename):
+            return Arch.qwen2
         if string == "qwen-image" and "edit" in filename:
             if "2509" in filename or "2511" in filename:
                 return Arch.qwen_e_p
@@ -206,7 +209,7 @@ class Arch(Enum):
     @staticmethod
     def from_checkpoint_name(checkpoint: str):
         arch = Arch.from_string("unknown", filename=checkpoint)
-        if arch in (Arch.minimax_h3_image, Arch.ideogram46):
+        if arch in (Arch.minimax_h3_image, Arch.ideogram46, Arch.qwen2):
             return arch
         if Arch.sdxl.matches(checkpoint):
             return Arch.sdxl
@@ -270,6 +273,7 @@ class Arch(Enum):
         return (
             self.is_edit
             or self.is_flux2
+            or self is Arch.qwen2
             or self in (Arch.krea2, Arch.minimax_h3_image, Arch.moss, Arch.ideogram46)
         )
 
@@ -319,7 +323,7 @@ class Arch(Enum):
                 return ["qwen_3vl_4b"]
             case Arch.minimax_h3_image:
                 return ["h3_qwen3vl"]
-            case Arch.ideogram46:
+            case Arch.ideogram46 | Arch.qwen2:
                 return ["qwen_3vl_8b"]
             case Arch.moss:
                 return ["qwen_3.5_9b"]
@@ -343,6 +347,7 @@ class Arch(Enum):
             Arch.qwen_e,
             Arch.qwen_e_p,
             Arch.qwen_l,
+            Arch.qwen2,
             Arch.anima,
             Arch.zimage,
             Arch.ernie,
@@ -370,6 +375,8 @@ class ResourceKind(Enum):
 
 
 class UpscalerName(Enum):
+    plksr_4x = "4x_DF2K_Redux_RealPLKSRLayerNorm_50k_fp16.safetensors"
+    plksr_2x = "2x_DF2K_Redux_RealPLKSRLayerNorm_450k_fp16.safetensors"
     default = "4x_NMKD-Superscale-SP_178000_G.pth"
     quality = "HAT_SRx4_ImageNet-pretrain.pth"
     sharp = "Real_HAT_GAN_sharper.pth"
@@ -493,7 +500,7 @@ class ControlMode(Enum):
 
     def can_substitute_instruction(self, arch: Arch):
         """True if this control mode is covered by instruction-following edit models."""
-        if arch.is_flux2:
+        if arch.is_flux2 or arch is Arch.qwen2:
             return self in [
                 ControlMode.style,
                 ControlMode.composition,
@@ -902,6 +909,8 @@ search_paths: dict[str, list[str]] = {
     resource_id(ResourceKind.lora, Arch.krea2, "remix"): ["krea2_identity_edit_v2", "krea2_identity_edit_v1_2", "krea2_identity_edit_v1_1", "krea2_identity_edit", "krea2_remix", "krea2edit"],
     resource_id(ResourceKind.model_patch, Arch.zimage, ControlMode.universal): ["z-image-turbo-fun-controlnet-union-2.1", "z-image-turbo-fun-controlnet-union"],
     resource_id(ResourceKind.model_patch, Arch.zimage, ControlMode.blur): ["z-image-turbo-fun-controlnet-tile-2.1", "z-image-turbo-fun-controlnet-tile"],
+    resource_id(ResourceKind.upscaler, Arch.all, UpscalerName.plksr_2x): [UpscalerName.plksr_2x.value],
+    resource_id(ResourceKind.upscaler, Arch.all, UpscalerName.plksr_4x): [UpscalerName.plksr_4x.value],
     resource_id(ResourceKind.upscaler, Arch.all, UpscalerName.default): [UpscalerName.default.value],
     resource_id(ResourceKind.upscaler, Arch.all, UpscalerName.fast_2x): [UpscalerName.fast_2x.value],
     resource_id(ResourceKind.upscaler, Arch.all, UpscalerName.fast_3x): [UpscalerName.fast_3x.value],
@@ -932,6 +941,7 @@ search_paths: dict[str, list[str]] = {
     resource_id(ResourceKind.vae, Arch.flux2_4b, "default"): ["flux2"],
     resource_id(ResourceKind.vae, Arch.flux2_9b, "default"): ["flux2"],
     resource_id(ResourceKind.vae, Arch.chroma, "default"): ["flux-", "flux_", "flux/", "flux1", "ae.s"],
+    resource_id(ResourceKind.vae, Arch.qwen2, "default"): ["qwen_image_2.1_vae"],
     resource_id(ResourceKind.vae, Arch.qwen, "default"): ["qwen"],
     resource_id(ResourceKind.vae, Arch.qwen_e, "default"): ["qwen"],
     resource_id(ResourceKind.vae, Arch.qwen_e_p, "default"): ["qwen"],
@@ -968,6 +978,8 @@ required_resource_ids = {
     ResourceId(ResourceKind.inpaint, Arch.sdxl, "fooocus_head"),
     ResourceId(ResourceKind.inpaint, Arch.sdxl, "fooocus_patch"),
     ResourceId(ResourceKind.inpaint, Arch.all, "default"),
+    ResourceId(ResourceKind.vae, Arch.qwen2, "default"),
+    ResourceId(ResourceKind.text_encoder, Arch.qwen2, "qwen_3vl_8b"),
     ResourceId(ResourceKind.vae, Arch.qwen, "default"),
     ResourceId(ResourceKind.vae, Arch.qwen_e, "default"),
     ResourceId(ResourceKind.vae, Arch.qwen_e_p, "default"),

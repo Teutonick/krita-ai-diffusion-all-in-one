@@ -176,6 +176,21 @@ def test_generate_can_resume_comfy_during_wangp():
 
 
 @qtapp
+async def test_queue_ten_preserves_batch_and_seed_signal(workflows_dir: Path):
+    doc = Krita.instance().openDocument("batch")
+    async with _model_env(doc, workflows_dir) as (model, client):
+        model.batch_count = 3
+        seeds = []
+        model.seed_changed.connect(seeds.append)
+        model.seed = 2**32 - 1
+        assert seeds[-1] == model.seed
+        model.generate(count=10)
+        await _wait_for_enqueue(client, 10)
+        assert len(client.enqueued) == 10
+        assert model.batch_count == 3
+
+
+@qtapp
 async def test_generate_simple(workflows_dir: Path):
     """With no selection and strength=1.0 the forwarded workflow should be WorkflowKind.generate."""
     krita_doc = Krita.instance().openDocument("test")

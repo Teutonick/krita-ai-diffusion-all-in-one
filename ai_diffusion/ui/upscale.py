@@ -250,7 +250,14 @@ class UpscaleWidget(QWidget):
             with SignalBlocker(self.model_select):
                 self.model_select.clear()
                 for file in sorted(client.models.upscalers, key=_upscaler_order):
-                    if file == UpscalerName.default.value:
+                    if file == UpscalerName.plksr_4x.value:
+                        self.model_select.addItem(_("Default") + " (RealPLKSR 4x)", file)
+                    elif file == UpscalerName.plksr_2x.value:
+                        self.model_select.addItem("RealPLKSR 2x", file)
+                    elif (
+                        file == UpscalerName.default.value
+                        and UpscalerName.plksr_4x.value not in client.models.upscalers
+                    ):
                         name = f"Default ({file.removesuffix('.pth')})"
                         self.model_select.addItem(name, file)
                     elif file == UpscalerName.fast_4x.value:
@@ -330,6 +337,8 @@ class UpscaleWidget(QWidget):
 
 def _upscaler_order(filename: str):
     return {
+        UpscalerName.plksr_4x.value: -2,
+        UpscalerName.plksr_2x.value: -1,
         UpscalerName.default.value: 0,
         UpscalerName.fast_4x.value: 1,
         UpscalerName.quality.value: 2,

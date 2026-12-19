@@ -51,6 +51,7 @@ from ..qt.widgets import (
     QListView,
     QListWidget,
     QListWidgetItem,
+    QMainWindow,
     QMenu,
     QMessageBox,
     QProgressBar,
@@ -70,6 +71,7 @@ from ..util import ensure, flatten, sequence_equal
 from ..vnccs_pose import vnccs_assets_installed
 from . import actions, theme
 from .editing import EditControls
+from .generation_tools import ContextPreview, HistoryDock
 from .pose_studio import VnccsPoseStudioDialog
 from .region import RegionPromptWidget
 from .widget import (
@@ -1605,6 +1607,35 @@ class GenerationWidget(QWidget):
         self.live_vram_warning = ErrorBox(self, dismissible=True)
         layout.addWidget(self.live_vram_warning)
 
+        tools = QHBoxLayout()
+        context = QToolButton(self)
+        context.setIcon(theme.icon("context-automatic"))
+        context.setText(_("Context"))
+        context.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        context.setToolTip(_("Preview input and target area"))
+        context.clicked.connect(self._show_context)
+        tools.addWidget(context)
+        tools.addStretch()
+        self.detach = QToolButton(self)
+        self.detach.setText(_("Detach History"))
+        self.detach.setCheckable(True)
+        self.detach.toggled.connect(self._toggle_history)
+        tools.addWidget(self.detach)
+        layout.addLayout(tools)
+        self.region_warning = QLabel(_("This model does not support regional prompts."), self)
+        self.region_warning.setWordWrap(True)
+        self.region_warning.hide()
+        layout.addWidget(self.region_warning)
+        self.generate_button.queue_ten_enabled = True
+        self.generate_button.setToolTip(
+            self.generate_button.toolTip() + "\n" + _("Shift+click to queue 10 jobs")
+        )
+        self.history_dock: HistoryDock | None = None
+        self.history_panel = QWidget(self)
+        self.history_layout = layout
+        layout.addWidget(self.history_panel, 1)
+        history_layout = QVBoxLayout(self.history_panel)
+        history_layout.setContentsMargins(0, 0, 0, 0)
         self.history_search = QLineEdit(self)
         self.history_search.setPlaceholderText(_("Search prompts…"))
         self.history_search.setClearButtonEnabled(True)
@@ -1650,7 +1681,7 @@ class GenerationWidget(QWidget):
         history_filter_layout.addWidget(self.history_favorites_only)
         history_filter_layout.addWidget(self.history_applied_only)
         history_filter_layout.addWidget(self.history_min_rating)
-        layout.addLayout(history_filter_layout)
+        history_layout.addLayout(history_filter_layout)
 
         history_size_label = QLabel(_("Size:"), self)
         self.history_size_slider = QSlider(Qt.Orientation.Horizontal, self)
@@ -1661,7 +1692,7 @@ class GenerationWidget(QWidget):
         history_size_layout = QHBoxLayout()
         history_size_layout.addWidget(history_size_label)
         history_size_layout.addWidget(self.history_size_slider, 1)
-        layout.addLayout(history_size_layout)
+        history_layout.addLayout(history_size_layout)
 
         self.history = HistoryWidget(self)
         self.history.item_activated.connect(self.apply_result)
@@ -1676,7 +1707,7 @@ class GenerationWidget(QWidget):
             lambda: self.history.set_rating_filter(self.history_min_rating.currentData())
         )
         self.history_size_slider.valueChanged.connect(self.history.set_thumb_size)
-        layout.addWidget(self.history)
+        history_layout.addWidget(self.history)
 
         self.update_generate_options()
 
@@ -1726,6 +1757,7 @@ class GenerationWidget(QWidget):
                 self.add_region_button.clicked.connect(self.add_region),
                 self.region_prompt.activated.connect(model.generate),
                 self.generate_button.clicked.connect(model.generate),
+                self.generate_button.shift_clicked.connect(self._queue_ten),
                 model.jobs.count_changed.connect(self._update_pov),
                 settings.changed.connect(self._update_pov),
                 self.generate_button.ctrl_clicked.connect(model.generate_replace),
@@ -1743,6 +1775,41 @@ class GenerationWidget(QWidget):
             self.history.model_ = model
             self._update_skip_button()
             self.update_generate_options()
+
+    def _queue_ten(self):
+        self.model.generate(count=10)
+
+    def _show_context(self):
+        if self.model.has_document and self.model.document.is_valid:
+            dialog = ContextPreview(self.model, self)
+            dialog.exec()
+            dialog.deleteLater()
+            self.custom_inpaint.update_context()
+
+    def _toggle_history(self, enabled: bool):
+        if enabled:
+            window = Krita.instance().activeWindow().qwindow()
+            if not isinstance(window, QMainWindow):
+                self.detach.setChecked(False)
+                return
+            dock = HistoryDock(_("AI History"), window)
+            self.history_dock = dock
+            dock.setObjectName("imageDiffusionHistory")
+            window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+            dock.setWidget(self.history_panel)
+            dock.closed.connect(self._restore_history)
+            self.destroyed.connect(dock.deleteLater)
+            dock.show()
+            self.detach.setText(_("Return History"))
+        elif self.history_dock:
+            self.history_layout.addWidget(self.history_panel, 1)
+            self.history_panel.show()
+            self.history_dock.deleteLater()
+            self.history_dock = None
+            self.detach.setText(_("Detach History"))
+
+    def _restore_history(self):
+        self.detach.setChecked(False)
 
     def _open_strength_sweep(self):
         from .strength_sweep import StrengthSweepDialog
@@ -2067,6 +2134,7 @@ class GenerationWidget(QWidget):
         self.region_prompt.regions = regions
 
         has_regions = len(regions) > 0
+        self.region_warning.setVisible(has_regions and not arch.supports_regions)
         has_active_region = regions.is_linked(self.model.layers.active)
         is_region_only = has_regions and has_active_region and self.model.region_only
         is_edit = self.model.is_editing

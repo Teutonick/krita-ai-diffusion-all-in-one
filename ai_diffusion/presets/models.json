@@ -521,6 +521,28 @@
   ],
   "upscale": [
     {
+      "id": "upscaler-plksr_2x-all",
+      "name": "RealPLKSR LayerNorm DF2K 2x",
+      "files": [
+        {
+          "path": "models/upscale_models/2x_DF2K_Redux_RealPLKSRLayerNorm_450k_fp16.safetensors",
+          "url": "https://huggingface.co/Acly/PLKSR/resolve/main/2x_DF2K_Redux_RealPLKSRLayerNorm_450k_fp16.safetensors",
+          "sha256": "0545ce2d2a3f3d2d9586e8971825c90722a419e01a831ef78d087d2f749aa02e"
+        }
+      ]
+    },
+    {
+      "id": "upscaler-plksr_4x-all",
+      "name": "RealPLKSR LayerNorm DF2K 4x",
+      "files": [
+        {
+          "path": "models/upscale_models/4x_DF2K_Redux_RealPLKSRLayerNorm_50k_fp16.safetensors",
+          "url": "https://huggingface.co/Acly/PLKSR/resolve/main/4x_DF2K_Redux_RealPLKSRLayerNorm_50k_fp16.safetensors",
+          "sha256": "0ae3482880fa0116dc1c0b4b266878d5bcc27399ca8e0b9977062e2b981b79f4"
+        }
+      ]
+    },
+    {
       "id": "upscaler-quality-all",
       "name": "HAT Super-Resolution (quality)",
       "files": [

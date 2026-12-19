@@ -36,7 +36,8 @@ class UpdatePackage(NamedTuple):
 
 fork_repo = "Teutonick/krita-ai-diffusion-all-in-one"
 fork_releases_url = f"https://api.github.com/repos/{fork_repo}/releases?per_page=100"
-_fork_version = re.compile(r"(\d+)\.(\d+)\.(\d+)-all-in-one\.(\d+)")
+# The fork build counter continues across changes to the upstream patch number.
+_fork_version = re.compile(r"(\d+)\.(\d+)(?:\.\d+)?-all-in-one\.(\d+)")
 
 
 def _version_key(version: str):

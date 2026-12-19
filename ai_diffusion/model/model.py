@@ -150,6 +150,18 @@ class Error(NamedTuple):
 no_error = Error(ErrorKind.none, "")
 
 
+class GenerationContext(NamedTuple):
+    kind: WorkflowKind
+    strength: float
+    modifiers: SelectionModifiers
+    moss_box_edit: bool
+    mask: Mask | None
+    selection_bounds: Bounds | None
+    bounds: Bounds
+    region_layer: Layer | None
+    inpaint_mode: InpaintMode | None
+
+
 class DocumentModel(QObject, ObservableProperties):
     """Represents diffusion workflows for a specific Krita document. Stores all inputs related to
     image generation. Launches generation jobs. Listens to server messages and keeps a
@@ -187,7 +199,7 @@ class DocumentModel(QObject, ObservableProperties):
     edit_source_layer_id_changed = pyqtSignal(str)
     batch_count_changed = pyqtSignal(int)
     loop_generate_changed = pyqtSignal(bool)
-    seed_changed = pyqtSignal(int)
+    seed_changed = pyqtSignal("qlonglong")
     fixed_seed_changed = pyqtSignal(bool)
     seed_increment_changed = pyqtSignal(bool)
     resolution_multiplier_changed = pyqtSignal(float)
@@ -254,7 +266,7 @@ class DocumentModel(QObject, ObservableProperties):
         elif self.error.kind is ErrorKind.validation_warning:
             self.clear_error()
 
-    def generate(self):
+    def generate(self, *, count: int | None = None):
         client = self._connection.client_if_connected
         if isinstance(client, ComfyClient) and (token := client.video_pause_token) is not None:
             if (
@@ -272,7 +284,10 @@ class DocumentModel(QObject, ObservableProperties):
                 )
                 return
         self._browsing = False  # user wants to see the new generation
-        self._generate(self.queue_mode, allow_resolution_retry=True)
+        if count is None:
+            self._generate(self.queue_mode, allow_resolution_retry=True)
+        else:
+            self._generate(self.queue_mode, allow_resolution_retry=True, count=count)
 
     @property
     def pov_available(self):
@@ -468,7 +483,9 @@ class DocumentModel(QObject, ObservableProperties):
         if pending == 0:
             self._generate(self.queue_mode)
 
-    def _generate(self, queue_mode: QueueMode, allow_resolution_retry=False):
+    def _generate(
+        self, queue_mode: QueueMode, allow_resolution_retry=False, *, count: int | None = None
+    ):
         """Enqueue image generation for the current setup."""
         if self.layers.get_active() is None:
             self.loop_generate = False
@@ -491,17 +508,18 @@ class DocumentModel(QObject, ObservableProperties):
         self.clear_error()
         if self.live_generation.is_active:
             self.live_generation.suspend()
+        count = self.batch_count if count is None else count
         jobs = self.enqueue_jobs(
             input,
             JobKind.diffusion,
             job_params,
             cond_orig,
-            self.batch_count,
+            count,
             queue_mode,
             prompt_loras_0=prompt_loras_0,
         )
         eventloop.run(_report_errors(self, jobs))
-        self._advance_seed_increment(self.batch_count)
+        self._advance_seed_increment(count)
 
     def _warn_edit_resolution(self, input: WorkflowInput, mode: QueueMode, allow_retry: bool):
         if (
@@ -552,14 +570,8 @@ class DocumentModel(QObject, ObservableProperties):
         self.report_error(Error(ErrorKind.resolution_warning, message, details))
         return True
 
-    def _prepare_workflow(self, dryrun=False, *, seed: int | None = None, fast_preview=False):
+    def generation_context(self, use_pose: bool):
         arch = self.arch
-        use_pose = (
-            not dryrun
-            and self.pose_studio_available
-            and self.pose_studio_enabled
-            and bool(self.pose_studio_state)
-        )
         workflow_kind = WorkflowKind.generate
         strength = self.strength
         if arch in (Arch.qwen_l, Arch.minimax_h3_image) or (
@@ -568,10 +580,7 @@ class DocumentModel(QObject, ObservableProperties):
             strength = 1.0
         if strength < 1.0 or self.is_editing:
             workflow_kind = WorkflowKind.refine
-        client = self._connection.client
-        image = None
         inpaint_mode: InpaintMode | None = None
-        inpaint = None
         extent = self._doc.extent
         regions = self.active_regions
         region_layer = None
@@ -594,6 +603,43 @@ class DocumentModel(QObject, ObservableProperties):
             bounds = compute_bounds(extent, mask.bounds if mask else None, workflow_kind)
             bounds = self.inpaint.get_context(self, mask) or bounds
             inpaint_mode = self.resolve_inpaint_mode()
+
+        return GenerationContext(
+            workflow_kind,
+            strength,
+            smod,
+            moss_box_edit,
+            mask,
+            selection_bounds,
+            bounds,
+            region_layer,
+            inpaint_mode,
+        )
+
+    def _prepare_workflow(self, dryrun=False, *, seed: int | None = None, fast_preview=False):
+        arch = self.arch
+        use_pose = (
+            not dryrun
+            and self.pose_studio_available
+            and self.pose_studio_enabled
+            and bool(self.pose_studio_state)
+        )
+        client = self._connection.client
+        image = None
+        inpaint = None
+        extent = self._doc.extent
+        regions = self.active_regions
+        (
+            workflow_kind,
+            strength,
+            smod,
+            moss_box_edit,
+            mask,
+            selection_bounds,
+            bounds,
+            region_layer,
+            inpaint_mode,
+        ) = self.generation_context(use_pose)
 
         if not dryrun:
             if moss_box_edit:
@@ -1223,6 +1269,19 @@ class DocumentModel(QObject, ObservableProperties):
         if active and self.jobs.any_executing():
             self._connection.interrupt()
 
+    def cancel_job(self, job: Job):
+        if not job.id or self.jobs.find(job.id) is not job or job.kind is not JobKind.diffusion:
+            return
+        client = self._connection.client_if_connected
+        if isinstance(client, ComfyClient) and job.state in (JobState.queued, JobState.executing):
+            job.cancel_requested = True
+            eventloop.run(_report_errors(self, client.cancel_job(job.id)))
+        elif job.state is JobState.queued:
+            self._connection.cancel([job.id])
+            self.jobs.remove(job)
+        elif job.state is JobState.executing:
+            self._connection.interrupt()
+
     def clear_queued(self):
         to_remove = [
             job
@@ -1283,7 +1342,13 @@ class DocumentModel(QObject, ObservableProperties):
                 self._apply_segmentation(job)
             self._finish_job(job, message.event)
         elif message.event is ClientEvent.interrupted:
-            self._finish_job(job, message.event)
+            if job.cancel_requested and job.started_at is None and self._preview_job_id != job.id:
+                self.jobs.remove(job)
+                if not self.jobs.any_executing():
+                    self.progress_status = ""
+                    self.progress = 0
+            else:
+                self._finish_job(job, message.event)
         elif message.event is ClientEvent.error:
             if job.kind is JobKind.live_generation and job.params.metadata.get("keep_live_models"):
                 job.params.metadata["keep_live_models_failed"] = True
@@ -1593,9 +1658,9 @@ class DocumentModel(QObject, ObservableProperties):
             self._style_connection = style.changed.connect(self._handle_style_changed)
             self.style_changed.emit(style)
             self.modified.emit(self, "style")
+            arch = resolve_arch(style, self._connection.client_if_connected)
             self.set_editing(
-                bool(style.edit_kind)
-                or resolve_arch(style, self._connection.client_if_connected).is_edit,
+                bool(style.edit_kind) or arch.is_edit or (self.edit_mode and arch.supports_edit),
                 previous,
             )
 
@@ -2431,7 +2496,7 @@ class LiveWorkspace(QObject, ObservableProperties):
     is_active_changed = pyqtSignal(bool)
     is_recording_changed = pyqtSignal(bool)
     strength_changed = pyqtSignal(float)
-    seed_changed = pyqtSignal(int)
+    seed_changed = pyqtSignal("qlonglong")
     has_result_changed = pyqtSignal(bool)
     result_available = pyqtSignal(Image)
     modified = pyqtSignal(QObject, str)
@@ -2834,7 +2899,7 @@ def get_selection_modifiers(
         pad_rel=settings.selection_padding / 100,
         pad_offset_px=settings.selection_grow_offset,
         size_min_px=min_size,
-        multiple=resolution.diffusion_multiple,
+        multiple=resolution.latent_multiple(arch) if isinstance(arch, Arch) else 16,
         invert=invert,
     )
 

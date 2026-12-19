@@ -28,6 +28,7 @@ and outpainting are available separately, depending on the model.
 | **FLUX.1 Kontext** | — | Edit an image with text instructions | — | — | — | Compatible Kontext LoRAs |
 | **Qwen Image** | Text-to-image | — | — | — | — | Compatible Qwen Image LoRAs |
 | **Qwen Image Edit / Edit Plus** | — | Edit an image with text instructions, with multiple image inputs in Edit Plus | — | — | — | Compatible Edit LoRAs |
+| **Qwen Image 2.1 / Turbo** | Text-to-image | Instruction editing with up to 10 total input images | — | — | — | Experimental |
 | **Qwen Image Layered** | — | Decompose a source image into separate layers | — | — | — | Compatible Layered LoRAs |
 | **Z-Image / Z-Image Turbo** | Text-to-image | — | — | — | — | Compatible Z-Image LoRAs |
 | **ERNIE Image / ERNIE Image Turbo** | Text-to-image | — | — | — | — | Compatible ERNIE Image LoRAs |
@@ -70,7 +71,7 @@ for their contributions; Teutonick maintains the integration and changes made he
 
 | Original project | What this build uses |
 | --- | --- |
-| **[Acly/krita-ai-diffusion](https://github.com/Acly/krita-ai-diffusion)** | The original Krita plugin: upstream 1.53.0, generation engine, ComfyUI integration, server installer and core interface. |
+| **[Acly/krita-ai-diffusion](https://github.com/Acly/krita-ai-diffusion)** | The original Krita plugin: original 1.53.0 base with selected changes through 2.0.1, generation engine, ComfyUI integration, server installer and core interface. |
 | **[FatGuy84/krita-ai-reloaded](https://github.com/FatGuy84/krita-ai-reloaded)** | Reloaded's interface and workflow improvements: visual model browsers, prompt and wildcard tools, batch workflows, history tools and export integrations. |
 | **[lbouaraba/comfyui-krea2edit](https://github.com/lbouaraba/comfyui-krea2edit)** | Krea 2 Edit custom nodes used by the Identity Edit and General Edit workflows; installed as an optional server component. |
 | **[willmiao/ComfyUI-Lora-Manager](https://github.com/willmiao/ComfyUI-Lora-Manager)** | The server-side model library, metadata and download functionality used by the browsers; installed as an optional server component. |
@@ -107,6 +108,23 @@ Previously downloaded official weights are reused.
 **Eagle:** the optional setup action downloads and opens the official Eagle installer.
 Complete Eagle's own installation, trial/license activation and library selection;
 keep Eagle running locally for **Save to Eagle**.
+
+## Generation tools in 2.0 All-in-One
+
+- Select an area and click **Context** to inspect the input crop. Orange marks the source mask before feathering. Choose a custom context if needed. Applying the padding and feather values updates the global selection settings.
+- **Detach History** moves the existing history and filters into a dock. Close it to return the same panel.
+- **Shift+Generate** queues ten jobs once, preserving the configured count. Click a control thumbnail to expand the available strength and range controls.
+
+## Qwen Image 2.1 and RealPLKSR
+
+Use a ComfyUI server with **TextEncodeQwenImage21**. Place the base or Turbo
+checkpoint in `models/diffusion_models`, Qwen3-VL 8B in `models/text_encoders`
+and `qwen_image_2.1_vae.safetensors` in `models/vae`. Refresh the server model list
+and select **Qwen 2.1** or **Qwen 2.1 Turbo**. Turbo uses a fixed eight-step
+schedule. The edit source counts toward the ten-image limit.
+
+RealPLKSR 2x and 4x are optional upscalers in the model installer. When present
+they take priority for automatic scaling. Existing NMKD and OmniSR files are retained.
 
 ## Generate or edit with Ideogram 4.6 Dev
 
@@ -376,15 +394,17 @@ The all-in-one updater checks [this fork's GitHub Releases](https://github.com/T
 In the plugin settings, use **Check for updates** and **Download and Install**,
 then restart Krita manually. You can also enable the check on startup.
 
+For builds through .209, install the first 2.0-prefixed ZIP manually. The older updater only recognizes three-part prefixes.
+
 To publish an update, create a public, non-prerelease GitHub Release with a tag
-matching the build version (for example `v1.53.0-all-in-one.30`). Attach the
+matching the build version (for example `v2.0-all-in-one.210`). Attach the
 installable plugin ZIP, the corresponding source ZIP and `SHA256SUMS-<version>.txt`
 from the same build. The updater checks the installable ZIP against that file.
 
 Each release includes both:
 
-- **Installable plugin:** `krita_ai_diffusion-1.53.0-all-in-one.27.zip`
-- **Corresponding source:** `krita_ai_diffusion-1.53.0-all-in-one.27-source.zip`
+- **Installable plugin:** `krita_ai_diffusion-2.0-all-in-one.210.zip`
+- **Corresponding source:** `krita_ai_diffusion-2.0-all-in-one.210-source.zip`
 
 The source snapshot includes the modified code, bundled dependency sources, license
 notices and build scripts. `SOURCE-MANIFEST.json` records SHA-256 hashes of the snapshot's
