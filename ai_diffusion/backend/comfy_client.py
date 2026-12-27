@@ -240,9 +240,16 @@ class ComfyClient(Client):
         models.node_inputs = nodes
         available_resources = self.models.resources = {}
 
-        clip_models = nodes.options("DualCLIPLoader", "clip_name1")
+        #clip_models = nodes.options("DualCLIPLoader", "clip_name1")
+        clip_models = nodes.options("CLIPLoader", "clip_name")
+        clip_models += nodes.options("CLIPLoaderGGUF", "clip_name")
+        clip_models += nodes.options("DualCLIPLoader", "clip_name1")
+        clip_models += nodes.options("DualCLIPLoader", "clip_name2")
         clip_models += nodes.options("DualCLIPLoaderGGUF", "clip_name1")
-        clip_models += nodes.options("CLIPLoader", "clip_name")
+        clip_models += nodes.options("DualCLIPLoaderGGUF", "clip_name2")
+        models.text_encoders = sorted(set(clip_models), key=str.lower)
+
+        #clip_models += nodes.options("CLIPLoader", "clip_name")
         available_resources.update(_find_text_encoder_models(clip_models))
 
         vae_models = nodes.options("VAELoader", "vae_name")
