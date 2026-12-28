@@ -1,4 +1,14 @@
-# Dependency security update — 1.53.0-reloaded.8
+# Dependency security update — 2.0-all-in-one.211
+
+The December 28 Dependabot snapshot for main at 72ea5b28 contained 43 open alerts across three advisories.
+
+- [svglib](https://github.com/advisories/GHSA-cmj4-5g24-pp37) 2.5.0 addresses 15 occurrences.
+- [Transformers](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6) 5.25.0 addresses 14 occurrences. Its dependencies require Hugging Face Hub 2.4.0, so the server now uses Diffusers 0.43.0.
+- [Pillow](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) 13.0.0 remains affected in 14 manifests. No fixed release was available at review time. The plugin and its scripts do not directly call ImageMath. Third-party nodes may use it.
+
+These changes apply when the backend dependencies are installed. Existing environments need a dependency update. GitHub evaluates the manifests on the default branch after push.
+
+# Historical dependency security update — 1.53.0-reloaded.8
 
 Prepared 2026-11-03. No commit, push, alert dismissal or user-server package modification performed.
 

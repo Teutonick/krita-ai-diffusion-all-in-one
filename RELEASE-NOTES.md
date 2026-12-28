@@ -2,6 +2,7 @@
 
 - Choose a text encoder per style for FLUX, FLUX.2 Klein, Qwen Image, Anima, Z-Image, ERNIE and Krea 2. Automatic keeps existing styles unchanged. For FLUX the selection replaces T5 only.
 - Updated parse5 and domutils in the documentation build.
+- Updated backend dependencies to svglib 2.5.0 and Transformers 5.25.0. The Pillow ImageMath advisory remains open pending an upstream release.
 
 ## 2.0-all-in-one.210 — krita-ai-diffusion-all-in-one
 

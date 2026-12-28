@@ -1181,5 +1181,53 @@
       "ai_diffusion/backend/server_requirements.txt",
       "scripts/docker/requirements.txt"
     ]
+  },
+  {
+    "id": "GHSA-cmj4-5g24-pp37",
+    "package": "svglib",
+    "affected": "<= 2.4.0",
+    "manifests": [
+      "ai_diffusion/backend/requirements/base.in",
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.in",
+      "scripts/docker/requirements.txt"
+    ]
+  },
+  {
+    "id": "GHSA-p9cj-vqc4-6qf6",
+    "package": "transformers",
+    "affected": "< 5.25.0",
+    "manifests": [
+      "ai_diffusion/backend/requirements/base.in",
+      "ai_diffusion/backend/requirements/linux-cpu.txt",
+      "ai_diffusion/backend/requirements/linux-cuda.txt",
+      "ai_diffusion/backend/requirements/linux-cuda126.txt",
+      "ai_diffusion/backend/requirements/linux-rocm.txt",
+      "ai_diffusion/backend/requirements/linux-xpu.txt",
+      "ai_diffusion/backend/requirements/macos-cpu.txt",
+      "ai_diffusion/backend/requirements/macos-mps.txt",
+      "ai_diffusion/backend/requirements/security.in",
+      "ai_diffusion/backend/requirements/windows-cpu.txt",
+      "ai_diffusion/backend/requirements/windows-cuda.txt",
+      "ai_diffusion/backend/requirements/windows-cuda126.txt",
+      "ai_diffusion/backend/requirements/windows-rocm.txt",
+      "ai_diffusion/backend/requirements/windows-xpu.txt",
+      "ai_diffusion/backend/server_requirements.txt",
+      "scripts/docker/requirements.in",
+      "scripts/docker/requirements.txt"
+    ]
   }
 ]

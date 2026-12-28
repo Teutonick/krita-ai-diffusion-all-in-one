@@ -146,7 +146,7 @@ httpcore2==2.16.0
     # via httpx2
 httpx2==2.16.0
     # via huggingface-hub
-huggingface-hub==1.33.0
+huggingface-hub==2.4.0
     # via
     #   -r ai_diffusion/backend/requirements/windows-xpu.txt
     #   tokenizers
@@ -222,6 +222,8 @@ kiwisolver==1.5.0
     # via
     #   -r ai_diffusion/backend/requirements/windows-xpu.txt
     #   matplotlib
+kernels==0.19.1
+    # via transformers
 kornia==0.8.3
     # via -r ai_diffusion/backend/requirements/windows-xpu.txt
 kornia-rs==0.1.14
@@ -499,7 +501,7 @@ stringzilla==5.1.2
     # via
     #   -r ai_diffusion/backend/requirements/windows-xpu.txt
     #   albucore
-svglib==2.3.1
+svglib==2.5.0
     # via -r ai_diffusion/backend/requirements/windows-xpu.txt
 sympy==1.14.0
     # via
@@ -557,6 +559,8 @@ torchvision==0.28.0+xpu
     # via
     #   -r ai_diffusion/backend/requirements/windows-xpu.txt
     #   spandrel
+tomlkit==0.13.3
+    # via kernels
 tqdm==4.70.0
     # via
     #   -r ai_diffusion/backend/requirements/windows-xpu.txt
@@ -569,7 +573,7 @@ trampoline==0.1.2
     # via
     #   -r ai_diffusion/backend/requirements/windows-xpu.txt
     #   torchsde
-transformers==5.22.1
+transformers==5.25.0
     # via
     #   -c ai_diffusion/backend/requirements/security.in
     #   -r ai_diffusion/backend/requirements/windows-xpu.txt

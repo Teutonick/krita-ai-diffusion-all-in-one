@@ -1,12 +1,12 @@
-# Minimum safe versions for the Dependabot snapshot of 2026-11-03.
-svglib>=2.3.1
+# Dependency floors. Pillow 13.0.0 still has GHSA-rr9w-vmjp-9cg9.
+svglib>=2.5.0
 Pillow>=13.0.0
 certifi>=2026.10.18
 PyJWT>=2.15.0
 uv>=0.13.4
 accelerate>=1.15.0
 aiohttp>=3.14.5
-diffusers>=0.38.0
+diffusers>=0.43.0
 filelock>=4.3.0
 GitPython>=3.2.1
 Mako>=1.4.2
@@ -15,9 +15,9 @@ pip>=26.2.0
 protobuf>=5.29.6
 sentencepiece>=0.2.1
 setuptools>=84.1.0
-transformers>=5.22.1
+transformers>=5.25.0
 urllib3>=2.8.0
 
 
 # Compatibility with Diffusers and optional model-manager dependencies.
-huggingface-hub>=1.33.0,<2
+huggingface-hub>=2.4.0,<3

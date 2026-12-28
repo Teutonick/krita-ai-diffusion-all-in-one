@@ -1,5 +1,6 @@
 {
   "editor.formatOnSave": true,
+  "git.detectSubmodules": false,
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
   "python.analysis.extraPaths": ["${workspaceFolder}", "${workspaceFolder}/scripts/typeshed"],
   "[python]": {

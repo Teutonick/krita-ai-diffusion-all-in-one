@@ -137,7 +137,7 @@ httpcore2==2.16.0
     # via httpx2
 httpx2==2.16.0
     # via huggingface-hub
-huggingface-hub==1.33.0
+huggingface-hub==2.4.0
     # via
     #   -r ai_diffusion/backend/requirements/windows-cuda126.txt
     #   tokenizers
@@ -171,6 +171,8 @@ kiwisolver==1.5.0
     # via
     #   -r ai_diffusion/backend/requirements/windows-cuda126.txt
     #   matplotlib
+kernels==0.19.1
+    # via transformers
 kornia==0.8.3
     # via -r ai_diffusion/backend/requirements/windows-cuda126.txt
 kornia-rs==0.1.14
@@ -408,7 +410,7 @@ stringzilla==5.1.2
     # via
     #   -r ai_diffusion/backend/requirements/windows-cuda126.txt
     #   albucore
-svglib==2.3.1
+svglib==2.5.0
     # via -r ai_diffusion/backend/requirements/windows-cuda126.txt
 sympy==1.14.0
     # via
@@ -439,6 +441,8 @@ tokenizers==0.23.3
     # via
     #   -r ai_diffusion/backend/requirements/windows-cuda126.txt
     #   transformers
+tomlkit==0.13.3
+    # via kernels
 torch==2.13.0+cu126
     # via
     #   -r ai_diffusion/backend/requirements/windows-cuda126.txt
@@ -466,7 +470,7 @@ trampoline==0.1.2
     # via
     #   -r ai_diffusion/backend/requirements/windows-cuda126.txt
     #   torchsde
-transformers==5.22.1
+transformers==5.25.0
     # via
     #   -c ai_diffusion/backend/requirements/security.in
     #   -r ai_diffusion/backend/requirements/windows-cuda126.txt
