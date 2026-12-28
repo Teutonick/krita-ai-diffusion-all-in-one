@@ -717,3 +717,17 @@ def _run_edit_graph(url, graph, name, work, output_dir=result_dir):
             return
         time.sleep(0.5)
     pytest.fail(f"{name} timed out: {prompt_id}; inspect the server before rerunning")
+
+
+@pytest.mark.parametrize(
+    "encoder, loader",
+    [("", "CLIPLoader"), ("custom.safetensors", "CLIPLoader"), ("custom.gguf", "CLIPLoaderGGUF")],
+)
+def test_style_text_encoder(encoder, loader):
+    models, work = _edit_work("identity")
+    assert work.models
+    work.models.text_encoder = encoder
+    graph = workflow.create(work, models)
+    assert [n["inputs"]["clip_name"] for n in graph.root.values() if n["class_type"] == loader] == [
+        encoder or "qwen3vl_4b_fp8_scaled.safetensors"
+    ]

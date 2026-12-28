@@ -397,14 +397,14 @@ then restart Krita manually. You can also enable the check on startup.
 For builds through .209, install the first 2.0-prefixed ZIP manually. The older updater only recognizes three-part prefixes.
 
 To publish an update, create a public, non-prerelease GitHub Release with a tag
-matching the build version (for example `v2.0-all-in-one.210`). Attach the
+matching the build version (for example `v2.0-all-in-one.211`). Attach the
 installable plugin ZIP, the corresponding source ZIP and `SHA256SUMS-<version>.txt`
 from the same build. The updater checks the installable ZIP against that file.
 
 Each release includes both:
 
-- **Installable plugin:** `krita_ai_diffusion-2.0-all-in-one.210.zip`
-- **Corresponding source:** `krita_ai_diffusion-2.0-all-in-one.210-source.zip`
+- **Installable plugin:** `krita_ai_diffusion-2.0-all-in-one.211.zip`
+- **Corresponding source:** `krita_ai_diffusion-2.0-all-in-one.211-source.zip`
 
 The source snapshot includes the modified code, bundled dependency sources, license
 notices and build scripts. `SOURCE-MANIFEST.json` records SHA-256 hashes of the snapshot's

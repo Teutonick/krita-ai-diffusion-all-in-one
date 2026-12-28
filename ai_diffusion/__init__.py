@@ -1,6 +1,6 @@
 """Generative AI plugin for Krita"""
 
-__version__ = "2.0-all-in-one.210"
+__version__ = "2.0-all-in-one.211"
 
 import importlib.util
 

@@ -144,6 +144,7 @@ def load_checkpoint_with_lora(
 
     if clip is None or arch is Arch.sd3:
         te = models.for_arch(arch).text_encoder
+        override_te = checkpoint.text_encoder
         match arch:
             case Arch.sd15:
                 clip = w.load_clip(te["clip_l"], "stable_diffusion")
@@ -155,26 +156,26 @@ def load_checkpoint_with_lora(
                 else:
                     clip = w.load_dual_clip(te["clip_g"], te["clip_l"], type="sd3")
             case Arch.flux | Arch.flux_k:
-                clip = w.load_dual_clip(te["clip_l"], te["t5"], type="flux")
+                clip = w.load_dual_clip(te["clip_l"], override_te or te["t5"], type="flux")
             case Arch.flux2_4b:
-                clip = w.load_clip(te["qwen_3_4b"], type="flux2")
+                clip = w.load_clip(override_te or te["qwen_3_4b"], type="flux2")
             case Arch.flux2_9b:
-                clip = w.load_clip(te["qwen_3_8b"], type="flux2")
+                clip = w.load_clip(override_te or te["qwen_3_8b"], type="flux2")
             case Arch.chroma:
                 clip = w.load_clip(te["t5"], type="chroma")
                 clip = w.t5_tokenizer_options(clip, min_padding=1, min_length=0)
             case Arch.qwen2:
                 clip = w.load_clip(te["qwen_3vl_8b"], type="qwen_image")
             case Arch.qwen | Arch.qwen_e | Arch.qwen_e_p | Arch.qwen_l:
-                clip = w.load_clip(te["qwen"], type="qwen_image")
+                clip = w.load_clip(override_te or te["qwen"], type="qwen_image")
             case Arch.anima:
-                clip = w.load_clip(te["qwen_3_06b"], type="omnigen2")
+                clip = w.load_clip(override_te or te["qwen_3_06b"], type="omnigen2")
             case Arch.zimage:
-                clip = w.load_clip(te["qwen_3_4b"], type="lumina2")
+                clip = w.load_clip(override_te or te["qwen_3_4b"], type="lumina2")
             case Arch.ernie:
-                clip = w.load_clip(te["ministral"], type="flux2")
+                clip = w.load_clip(override_te or te["ministral"], type="flux2")
             case Arch.krea2:
-                clip = w.load_clip(te["qwen_3vl_4b"], type="krea2")
+                clip = w.load_clip(override_te or te["qwen_3vl_4b"], type="krea2")
             case Arch.minimax_h3_image:
                 encoder = te.find("h3_qwen3vl") if h3_pose else te.find("h3_heretic")
                 clip = w.load_clip(encoder or te.find("h3_heretic") or te["h3_qwen3vl"], "minimax")

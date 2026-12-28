@@ -706,6 +706,9 @@ class StylePresets(SettingsTab):
             "base_model_family", ComboBoxSetting(StyleSettings.base_model_family, parent=self)
         )
         self._vae = add("vae", ComboBoxSetting(StyleSettings.vae, parent=self))
+        self._text_encoder = add(
+            "text_encoder", ComboBoxSetting(StyleSettings.text_encoder, parent=self)
+        )
 
         self._clip_skip = add("clip_skip", SpinBoxSetting(StyleSettings.clip_skip, self, 0, 12))
         self._clip_skip_check = self._clip_skip.add_checkbox(_("Override"))
@@ -731,6 +734,7 @@ class StylePresets(SettingsTab):
             self._arch_select,
             self._family_select,
             self._vae,
+            self._text_encoder,
             self._clip_skip,
             self._resolution_spin,
             self._zsnr,
@@ -1000,6 +1004,23 @@ class StylePresets(SettingsTab):
             else ""
         )
         self._family_select.set_text(hint)
+        self._text_encoder.setVisible(
+            arch
+            in (
+                Arch.flux,
+                Arch.flux_k,
+                Arch.flux2_4b,
+                Arch.flux2_9b,
+                Arch.qwen,
+                Arch.qwen_e,
+                Arch.qwen_e_p,
+                Arch.qwen_l,
+                Arch.anima,
+                Arch.zimage,
+                Arch.ernie,
+                Arch.krea2,
+            )
+        )
         self._clip_skip_check.setEnabled(arch.supports_clip_skip)
         self._clip_skip.enabled = arch.supports_clip_skip and self.current_style.clip_skip > 0
         self._zsnr.enabled = arch.supports_attention_guidance
@@ -1021,6 +1042,11 @@ class StylePresets(SettingsTab):
         if client := root.connection.client_if_connected:
             default_vae = cast(str, StyleSettings.vae.default)
             self._style_widgets["vae"].set_items([default_vae] + client.models.vae)
+            automatic = _("Automatic")
+            self._style_widgets["text_encoder"].set_items(
+                [(automatic, "")] + [(name, name) for name in client.models.text_encoders]
+            )
+
         self._setup_edit_style()
         self._read_style(self.current_style)
 

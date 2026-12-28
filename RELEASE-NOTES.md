@@ -1,4 +1,9 @@
-# 2.0-all-in-one.210 — krita-ai-diffusion-all-in-one
+# 2.0-all-in-one.211 — krita-ai-diffusion-all-in-one
+
+- Choose a text encoder per style for FLUX, FLUX.2 Klein, Qwen Image, Anima, Z-Image, ERNIE and Krea 2. Automatic keeps existing styles unchanged. For FLUX the selection replaces T5 only.
+- Updated parse5 and domutils in the documentation build.
+
+## 2.0-all-in-one.210 — krita-ai-diffusion-all-in-one
 
 - Removed the Results strip and its checkbox. History retains search, ratings, favorites and docking.
 - The fork now uses a two-part prefix. Install this ZIP manually when upgrading from .209 or earlier. Future updates recognize both formats.

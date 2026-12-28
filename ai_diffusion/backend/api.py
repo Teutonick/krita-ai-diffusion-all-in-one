@@ -80,6 +80,7 @@ class CheckpointInput:
     keep_live_models_loaded: bool = False
     ideogram_heretic: bool = False
     ideogram_magic: str = ""
+    text_encoder: str = ""
 
 
 @dataclass
