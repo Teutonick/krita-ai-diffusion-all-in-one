@@ -38,14 +38,16 @@ class MovieProject(QObject):
         self.client: WanGPClient | None = None
         self.installation = ""
         self.busy = False
+        self.generating = False
         self.dialog: QDialog | None = None
         self.status = ""
         self.source: tuple[str, Image, str] | None = None
         self.draft: tuple[MovieClip, str, MovieClip | None] | None = None
         self.initial_prompt: str | None = None
 
-    def set_busy(self, busy: bool):
+    def set_busy(self, busy: bool, *, generating: bool = False):
         self.busy = busy
+        self.generating = busy and generating
         self.changed.emit()
 
     def clear(self):
@@ -78,7 +80,8 @@ class MovieProject(QObject):
             self.clips[self.clips.index(retry)] = clip
         self.merged = None
         if source is not None:
-            self.draft = (source, clip.prompt, clip)
+            prompt = self.draft[1] if self.draft and self.draft[0] == source else clip.prompt
+            self.draft = (source, prompt, clip)
 
     def can_continue(self, clip: MovieClip | None):
         return clip is not None and self.clips.index(clip) + 1 < self.limit

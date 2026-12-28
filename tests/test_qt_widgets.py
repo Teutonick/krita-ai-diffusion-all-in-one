@@ -1,5 +1,7 @@
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from krita import Canvas, Krita, View
@@ -9,14 +11,78 @@ from ai_diffusion.model.jobs import JobParams
 from ai_diffusion.model.root import root
 from ai_diffusion.qt.core import QCoreApplication, QEvent, QPointF
 from ai_diffusion.qt.gui import QTransform
-from ai_diffusion.qt.widgets import QApplication, QMainWindow
+from ai_diffusion.qt.widgets import (
+    QApplication,
+    QLineEdit,
+    QMainWindow,
+    QPlainTextEdit,
+    QPushButton,
+)
 from ai_diffusion.settings import settings
+from ai_diffusion.ui import region
 from ai_diffusion.ui.generation import GenerationWidget
 from ai_diffusion.ui.live import LiveWidget
 from ai_diffusion.ui.live_preview import LivePreviewDocker
-from ai_diffusion.ui.wangp_movie import MoviePreview
+from ai_diffusion.ui.wangp_movie import MovieClip, MoviePreview, MovieProject
 
 from .conftest import qtapp
+
+
+def test_video_retry_draft_survives_continuation():
+    project = MovieProject()
+    source = MovieClip(Path("start.mp4"), "start", "Clouds")
+    project.clips.append(source)
+    retry = None
+    for i, draft in enumerate(["Sunrise", ""]):
+        clip = MovieClip(Path(f"{i}.mp4"), str(i), "Rain", source.media_id)
+        project.draft = (source, draft, retry)
+        project.save_video(clip, source, retry)
+        assert project.draft == (source, draft, clip)
+        assert project.clips == [source, clip] and clip.prompt == "Rain"
+        retry = clip
+
+
+@qtapp
+async def test_video_modify_during_generation(monkeypatch):
+    if not isinstance(QApplication.instance(), QApplication):
+        pytest.skip("Requires QApplication")
+    project = MovieProject()
+    monkeypatch.setattr(region, "movie_project", project)
+    monkeypatch.setattr(region.wangp, "list_video_profiles", lambda folder: [])
+    monkeypatch.setattr(settings, "ollama_model", "test")
+    monkeypatch.setattr(region.ollama.Generation, "run", AsyncMock(return_value="result"))
+    monkeypatch.setattr(region.ollama, "format_animation_prompt", lambda response: "Blue sky")
+    tasks = []
+    monkeypatch.setattr(region.eventloop, "run", tasks.append)
+    parent = QMainWindow()
+    region.ActiveRegionWidget._show_animation_prompt(
+        parent, "Rain", Image.create(Extent(8, 8)), "Sky"
+    )
+    dialog = project.dialog
+    assert dialog
+    try:
+        editor = dialog.findChild(QPlainTextEdit)
+        instruction = next(w for w in dialog.findChildren(QLineEdit) if w.placeholderText())
+        modify = next(
+            w
+            for w in dialog.findChildren(QPushButton)
+            if w.text() == region._("Modify animation with instruction")
+        )
+        project.set_busy(True)
+        assert editor.isReadOnly() and not modify.isEnabled()
+        project.set_busy(True, generating=True)
+        assert not editor.isReadOnly() and instruction.isEnabled() and modify.isEnabled()
+        editor.setPlainText("Clouds")
+        assert project.initial_prompt == "Clouds"
+        instruction.setText("Clear the sky")
+        modify.click()
+        await tasks.pop()
+        assert project.busy and project.initial_prompt == "Blue sky"
+        project.set_busy(False)
+        assert editor.toPlainText() == "Blue sky"
+    finally:
+        dialog.reject()
+        parent.close()
 
 
 def test_generation_and_movie_widgets_initialize(monkeypatch):

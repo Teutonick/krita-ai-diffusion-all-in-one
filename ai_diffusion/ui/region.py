@@ -1241,16 +1241,19 @@ class ActiveRegionWidget(QFrame):
                 source.setToolTip(str(draft_clip.path) if draft_clip else source_name)
                 editor.blockSignals(True)
                 initial = project.initial_prompt if project.initial_prompt is not None else prompt
-                editor.setPlainText(draft_prompt if draft_prompt is not None else initial)
+                text = draft_prompt if draft_prompt is not None else initial
+                if editor.toPlainText() != text:
+                    editor.setPlainText(text)
                 editor.blockSignals(False)
             idle = job is None and not project.busy
             has_room = len(project.clips) < project.limit
             can_edit_prompt = len(project.clips) <= 1 or draft_clip is not None
-            editor.setReadOnly(not idle or not can_edit_prompt)
+            prompt_available = idle or (project.generating and job is None)
+            editor.setReadOnly(not prompt_available or not can_edit_prompt)
             profiles.setEnabled(idle and profiles.currentData() is not None)
             refresh.setEnabled(idle)
-            modify.setEnabled(idle and can_edit_prompt and bool(editor.toPlainText().strip()))
-            instruction.setEnabled(idle)
+            modify.setEnabled(not editor.isReadOnly() and bool(editor.toPlainText().strip()))
+            instruction.setEnabled(prompt_available)
             video.setText(
                 _("Retry Last Continue Video")
                 if retry
@@ -1356,7 +1359,7 @@ class ActiveRegionWidget(QFrame):
         async def apply_instruction():
             nonlocal job
             change = instruction.text().strip()
-            if not change or job is not None or project.busy:
+            if not change or not modify.isEnabled():
                 return
             if not settings.ollama_model:
                 status.setText(
@@ -1457,7 +1460,7 @@ class ActiveRegionWidget(QFrame):
                 job = None
                 project.set_busy(False)
 
-        async def send_video():
+        async def send_video(prompt: str):
             nonlocal submitted_video
 
             def mark_submitted():
@@ -1468,7 +1471,6 @@ class ActiveRegionWidget(QFrame):
                 if closed:
                     return
                 selected = profiles.currentData()
-                prompt = editor.toPlainText().strip()
                 if not selected or not prompt:
                     return
                 available = (
@@ -1629,9 +1631,9 @@ class ActiveRegionWidget(QFrame):
                         )
                     ):
                         return
-                task = send_video()
+                task = send_video(editor.toPlainText().strip())
             submitted_video = False
-            project.set_busy(True)
+            project.set_busy(True, generating=not continuing)
             video_task = eventloop.run(task)
             video_task.add_done_callback(reset_cancelled_video)
 
